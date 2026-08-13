@@ -134,6 +134,9 @@ public class Server {
         if (path.endsWith(".css")) {
             return "text/css; charset=utf-8";
         }
+        if (path.endsWith(".json")) {
+            return "application/json; charset=utf-8";
+        }
         if (path.endsWith(".svg")) {
             return "image/svg+xml";
         }

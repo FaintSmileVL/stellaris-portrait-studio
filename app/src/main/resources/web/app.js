@@ -2,211 +2,62 @@
 
 const TOKEN = new URLSearchParams(location.search).get('token') || '';
 
-const I18N = {
-    en: {
-        'tab.setup': 'Setup', 'tab.coverage': 'Coverage', 'tab.issues': 'Issues', 'tab.import': 'Import',
-        'setup.game': 'Game', 'setup.mod': 'Mod', 'setup.manual': 'Pick a folder manually',
-        'setup.workshop': 'Also show Workshop mods (Steam overwrites them on update)',
-        'setup.noMods': 'No mods with portraits in ',
-        'setup.companions': 'Loaded together with it',
-        'setup.companionsHint': 'Patches and add-ons that ship alongside your mod. Their portraits'
-            + ' close slots too, so coverage counts them.',
-        'setup.pickModFirst': 'Pick a mod first.',
-        'sel.also': 'with ',
-        'col.set': 'Set', 'col.class': 'Class', 'col.covered': 'Covered', 'col.missing': 'Uncovered slots',
-        'action.refresh': 'Refresh', 'action.duplicates': 'Scan for duplicate images',
-        'action.fixOverrides': 'Check vanilla overrides', 'action.preview': 'Preview',
-        'action.fixThis': 'Fix this', 'tip.fixThis': 'Build the change that repairs it, to look at before writing',
-        'action.fixPicked': 'Fix picked', 'action.pickAll': 'Pick all', 'action.pickNone': 'Pick none',
-        'dup.keeps': 'stays', 'dup.removes': 'goes',
-        'fix.nothing': 'Vanilla overrides are all in place — nothing to change.',
-        'action.apply': 'Apply', 'action.fill': 'Distribute', 'action.browse': 'Browse…',
-        'action.backups': 'Undo a change', 'action.restore': 'Restore',
-        'picker.title': 'Pick a folder', 'picker.choose': 'Use this folder',
-        'picker.images': 'Images here', 'picker.roots': 'Drives',
-        'backup.title': 'Undo a change',
-        'backup.none': 'Nothing has been applied to this mod yet.',
-        'backup.files': 'files',
-        'backup.confirm': 'Undo this change? Files created by the tool are removed, the previous'
-            + ' versions come back.',
-        'backup.done': 'Restored: ',
-        'backup.removed': ', removed: ',
-        'import.found': 'Images in this folder: ',
-        'import.shownPart': ', showing the first ',
-        'import.empty': 'No readable images here. Supported: png, jpg, bmp, gif.',
-        'import.picked': 'Picked: ',
-        'import.pickedAll': 'Nothing picked — the whole folder goes in. Click to pick, ctrl to add,'
-            + ' shift for a range, or drag a box over them.',
-        'action.clearPicked': 'Take the whole folder',
-        'tip.clearPicked': 'Drop the selection and import every image in the folder',
-        'tip.pagePrev': 'Previous page of the folder', 'tip.pageNext': 'Next page of the folder',
-        'tip.tab.setup': 'Pick the game, the mod, and the mods loaded alongside it',
-        'tip.tab.coverage': 'Which slot of every portrait set your mod covers',
-        'tip.tab.issues': 'What the game will silently ignore in your mod',
-        'tip.tab.import': 'Turn a folder of pictures into a portrait set',
-        'tip.lang': 'Interface language',
-        'tip.refresh': 'Read the game and the mod again and recount',
-        'tip.backups': 'Every applied change, and a way back from each',
-        'tip.duplicates': 'Hash every picture in the mod to find copies under different names.'
-            + ' Minutes on a big mod, can be stopped',
-        'tip.cancel': 'Stop reading pictures',
-        'tip.fixOverrides': 'Look for vanilla portraits defined by a 3D model that a texturefile'
-            + ' cannot replace, and build the overrides for them',
-        'tip.preview': 'Show what would change without writing anything',
-        'tip.apply': 'Write the changes. Previous versions go to .sps-backup',
-        'tip.fill': 'Spread the mod folders over every slot of this set',
-        'tip.fillSelected': 'Spread the mod folders over the ticked slots only',
-        'tip.restore': 'Put the mod back to how it was before this change',
-        'tip.openSlots': 'Show the slots of this set with their portraits',
-        'tip.browse': 'Pick the folder by clicking through the drives',
-        'tip.choose': 'Use the folder shown above',
-        'tip.close': 'Close',
-        'tip.workshop': 'Workshop copies are overwritten by Steam on update, so they are not worth editing',
-        'tip.importFrom': 'Folder with the pictures to import',
-        'tip.importName': 'Name of the set: becomes the folder and the prefix of every portrait name',
-        'tip.importSlot': 'Vanilla slot this set takes over, for example mam9',
-        'tip.colCovered': 'Slots of the set that your mod replaces',
-        'tip.colMissing': 'Slots left showing vanilla portraits',
-        'import.hint': 'Turn a folder of images into a portrait set that takes over a vanilla slot.',
-        'import.folder': 'Folder with images', 'import.name': 'Set name', 'import.slot': 'Vanilla slot to take over',
-        'sel.none': 'Nothing selected', 'sel.game': 'Game', 'sel.mod': 'Mod',
-        'slots.covered': 'covered by your mod', 'slot.empty': 'This slot shows vanilla portraits.',
-        'action.fillSelected': 'Distribute into selected',
-        'slot.picked': 'Selected: ', 'slot.pickHint': 'Tick the slots to spread your folders over.',
-        'slot.free': 'vanilla', 'slot.taken': 'yours',
-        'plan.nothing': 'Nothing to change.', 'plan.applied': 'Applied. Files written: ',
-        'plan.written': 'written', 'plan.deleted': 'removed', 'plan.everyFile': 'Every file, one by one',
-        'action.renumber': 'Close gaps in numbering',
-        'tip.renumber': 'Renaming what follows a removed picture keeps the numbering unbroken, but'
-            + ' makes the change many times larger',
-        'plan.backup': 'Backup: ', 'issues.none': 'No problems found.',
-        'dup.scanning': 'Reading images…', 'action.cancel': 'Cancel',
-        'type.BROKEN_TEXTURE': 'Missing image files',
-        'desc.BROKEN_TEXTURE': 'A texturefile points at a file that is not there. The portrait will not render.',
-        'type.TEXTURE_OVER_ENTITY': 'Texture over a 3D portrait',
-        'desc.TEXTURE_OVER_ENTITY': 'These vanilla portraits are defined by an entity (a 3D model). Adding a texturefile does not replace them — the model wins. Only a portrait_group under the same name overrides it.',
-        'type.VANILLA_PREVIEW': 'Vanilla preview',
-        'desc.VANILLA_PREVIEW': 'The vanilla default of this group still points at a vanilla portrait, so the empire creation screen shows vanilla even though clicking picks yours.',
-        'type.ADD_INSTEAD_OF_SET': 'add instead of set',
-        'desc.ADD_INSTEAD_OF_SET': 'Portrait groups merge instead of replacing. With add the vanilla portraits stay in the list; set clears them first.',
-        'type.DANGLING_REFERENCE': 'References to nothing',
-        'desc.DANGLING_REFERENCE': 'A group lists a portrait that exists neither in your mod nor in the game.',
-        'type.GROUP_OVERRIDES_VANILLA': 'Groups that take over a vanilla portrait',
-        'desc.GROUP_OVERRIDES_VANILLA': 'The name matches a vanilla portrait, so the group replaces it. This is how a portrait defined by a 3D model gets replaced at all — nothing to fix here.',
-        'type.GROUP_CALLED_BY_SCRIPT': 'Groups a script asks for by name',
-        'desc.GROUP_CALLED_BY_SCRIPT': 'Not a slot, but a script says portrait = name — prescripted empires, marauders, events. The file that asks for it is shown next to the name.',
-        'type.ORPHAN_GROUP': 'Groups nothing asks for',
-        'desc.ORPHAN_GROUP': 'The name is not a slot, not a vanilla portrait, and no script mentions it. Usually a typo or a leftover after renaming: the game will never show this group.',
-        'issues.show': 'Show the list',
-        'severity.error': 'breaks', 'severity.warn': 'works, but not as meant', 'severity.info': 'as intended',
-        'type.DUPLICATE_IMAGE': 'Duplicate images',
-        'desc.DUPLICATE_IMAGE': 'Different portrait names point at byte-identical pictures, so two slots show the same face. Fixing removes the copy found later, cleans its name out of the rules, and closes the gap left in the numbering.'
-    },
-    ru: {
-        'tab.setup': 'Настройка', 'tab.coverage': 'Покрытие', 'tab.issues': 'Проблемы', 'tab.import': 'Импорт',
-        'setup.game': 'Игра', 'setup.mod': 'Мод', 'setup.manual': 'Выбрать папку вручную',
-        'setup.workshop': 'Показывать и моды мастерской (Steam перезапишет их при обновлении)',
-        'setup.noMods': 'Модов с портретами нет в папке ',
-        'setup.companions': 'Грузится вместе с ним',
-        'setup.companionsHint': 'Патчи и дополнения, которые стоят рядом с вашим модом. Их портреты'
-            + ' тоже закрывают слоты, поэтому покрытие считается вместе с ними.',
-        'setup.pickModFirst': 'Сначала выберите мод.',
-        'sel.also': 'вместе с ',
-        'col.set': 'Набор', 'col.class': 'Класс', 'col.covered': 'Закрыто', 'col.missing': 'Незакрытые слоты',
-        'action.refresh': 'Обновить', 'action.duplicates': 'Искать дубликаты картинок',
-        'action.fixOverrides': 'Проверить ванильные подмены', 'action.preview': 'Предпросмотр',
-        'action.fixThis': 'Исправить', 'tip.fixThis': 'Собрать правку, которая это чинит, — сначала покажем, что изменится',
-        'action.fixPicked': 'Исправить выбранные', 'action.pickAll': 'Выбрать все', 'action.pickNone': 'Снять все',
-        'dup.keeps': 'остаётся', 'dup.removes': 'удалим',
-        'fix.nothing': 'Ванильные подмены на месте — менять нечего.',
-        'action.apply': 'Применить', 'action.fill': 'Раздать', 'action.browse': 'Обзор…',
-        'action.backups': 'Откатить правку', 'action.restore': 'Вернуть',
-        'picker.title': 'Выбор папки', 'picker.choose': 'Выбрать эту папку',
-        'picker.images': 'Картинок здесь', 'picker.roots': 'Диски',
-        'backup.title': 'Откат правки',
-        'backup.none': 'К этому моду ещё ничего не применяли.',
-        'backup.files': 'файлов',
-        'backup.confirm': 'Откатить эту правку? Созданные утилитой файлы будут удалены, прежние'
-            + ' версии вернутся на место.',
-        'backup.done': 'Возвращено файлов: ',
-        'backup.removed': ', удалено созданных: ',
-        'import.found': 'Картинок в папке: ',
-        'import.shownPart': ', показаны первые ',
-        'import.empty': 'Читаемых картинок здесь нет. Понимаются png, jpg, bmp, gif.',
-        'import.picked': 'Выбрано: ',
-        'import.pickedAll': 'Ничего не выбрано — пойдёт вся папка. Клик выбирает, ctrl добавляет,'
-            + ' shift берёт подряд, можно обвести рамкой.',
-        'action.clearPicked': 'Взять всю папку',
-        'tip.clearPicked': 'Снять выделение и импортировать все картинки папки',
-        'tip.pagePrev': 'Предыдущая страница папки', 'tip.pageNext': 'Следующая страница папки',
-        'tip.tab.setup': 'Выбор игры, мода и модов, которые грузятся вместе с ним',
-        'tip.tab.coverage': 'Какие слоты наборов портретов закрыты вашим модом',
-        'tip.tab.issues': 'То, что игра молча пропустит в вашем моде',
-        'tip.tab.import': 'Превратить папку с картинками в набор портретов',
-        'tip.lang': 'Язык интерфейса',
-        'tip.refresh': 'Перечитать игру и мод, пересчитать покрытие',
-        'tip.backups': 'Все применённые правки и возврат к состоянию до любой из них',
-        'tip.duplicates': 'Прочитать все картинки мода и найти копии под разными именами.'
-            + ' На большом моде это минуты, можно прервать',
-        'tip.cancel': 'Прервать чтение картинок',
-        'tip.fixOverrides': 'Поискать ванильные портреты-модели, которые texturefile не заменит,'
-            + ' и собрать для них подмену',
-        'tip.preview': 'Показать, что изменится, ничего не записывая',
-        'tip.apply': 'Записать изменения. Прежние версии уйдут в .sps-backup',
-        'tip.fill': 'Разложить папки мода по всем слотам этого набора',
-        'tip.fillSelected': 'Разложить папки мода только по отмеченным слотам',
-        'tip.restore': 'Вернуть мод к состоянию до этой правки',
-        'tip.openSlots': 'Показать слоты набора с портретами',
-        'tip.browse': 'Выбрать папку, пройдя по дискам',
-        'tip.choose': 'Взять папку, показанную выше',
-        'tip.close': 'Закрыть',
-        'tip.workshop': 'Копии из мастерской Steam перезаписывает при обновлении, править их бессмысленно',
-        'tip.importFrom': 'Папка с картинками, которые нужно импортировать',
-        'tip.importName': 'Имя набора: станет и папкой, и началом имён всех портретов',
-        'tip.importSlot': 'Ванильный слот, который набор перехватит, например mam9',
-        'tip.colCovered': 'Слоты набора, которые заменяет ваш мод',
-        'tip.colMissing': 'Слоты, где остаются ванильные портреты',
-        'import.hint': 'Превратить папку с картинками в набор портретов, который перехватывает ванильный слот.',
-        'import.folder': 'Папка с картинками', 'import.name': 'Имя набора', 'import.slot': 'Ванильный слот',
-        'sel.none': 'Ничего не выбрано', 'sel.game': 'Игра', 'sel.mod': 'Мод',
-        'slots.covered': 'закрыто модом', 'slot.empty': 'Этот слот показывает ванильные портреты.',
-        'action.fillSelected': 'Раздать на выбранные',
-        'slot.picked': 'Выбрано: ', 'slot.pickHint': 'Отметьте слоты, по которым раздать папки.',
-        'slot.free': 'ваниль', 'slot.taken': 'ваш',
-        'plan.nothing': 'Менять нечего.', 'plan.applied': 'Готово. Файлов записано: ',
-        'plan.written': 'записать', 'plan.deleted': 'удалить', 'plan.everyFile': 'Все файлы по одному',
-        'action.renumber': 'Подтянуть нумерацию',
-        'tip.renumber': 'Переименовать то, что идёт после удалённой картинки, чтобы номера шли'
-            + ' подряд. Правка от этого разрастается в разы',
-        'plan.backup': 'Бэкап: ', 'issues.none': 'Проблем не найдено.',
-        'dup.scanning': 'Читаю картинки…', 'action.cancel': 'Отмена',
-        'type.BROKEN_TEXTURE': 'Ссылки на отсутствующие картинки',
-        'desc.BROKEN_TEXTURE': 'texturefile указывает на файл, которого нет. Портрет не отрисуется.',
-        'type.TEXTURE_OVER_ENTITY': 'Текстура поверх 3D-портрета',
-        'desc.TEXTURE_OVER_ENTITY': 'Эти ванильные портреты заданы моделью (entity). Дописанный texturefile их не заменит — побеждает модель. Перебивает только portrait_group с тем же именем.',
-        'type.VANILLA_PREVIEW': 'Ванильное превью',
-        'desc.VANILLA_PREVIEW': 'Ванильный default группы всё ещё ведёт на ванильный портрет: в окне создания империи видна ваниль, хотя по клику выбирается ваш портрет.',
-        'type.ADD_INSTEAD_OF_SET': 'add вместо set',
-        'desc.ADD_INSTEAD_OF_SET': 'Группы портретов сливаются, а не заменяются. С add ванильные портреты остаются в списке; set сначала очищает его.',
-        'type.DANGLING_REFERENCE': 'Ссылки в никуда',
-        'desc.DANGLING_REFERENCE': 'Группа перечисляет портрет, которого нет ни в моде, ни в игре.',
-        'type.GROUP_OVERRIDES_VANILLA': 'Группы, подменяющие ванильный портрет',
-        'desc.GROUP_OVERRIDES_VANILLA': 'Имя совпадает с ванильным портретом, поэтому группа его перехватывает. Только так и можно заменить портрет, заданный 3D-моделью, — чинить нечего.',
-        'type.GROUP_CALLED_BY_SCRIPT': 'Группы, которые зовут по имени из скрипта',
-        'desc.GROUP_CALLED_BY_SCRIPT': 'Это не слот, но в скрипте написано portrait = имя — так устроены прескриптованные империи, мародёры и события. Рядом с именем указан файл, который его зовёт.',
-        'type.ORPHAN_GROUP': 'Группы, которые никто не зовёт',
-        'desc.ORPHAN_GROUP': 'Имя не слот, не ванильный портрет, и ни один скрипт его не упоминает. Обычно это опечатка или остаток после переименования: игра такую группу не покажет.',
-        'issues.show': 'Показать список',
-        'severity.error': 'не работает', 'severity.warn': 'работает не так', 'severity.info': 'так и задумано',
-        'type.DUPLICATE_IMAGE': 'Одинаковые картинки',
-        'desc.DUPLICATE_IMAGE': 'Разные имена портретов ведут на побайтово одинаковые картинки, поэтому два слота показывают одно лицо. Исправление удалит ту копию, что нашлась позже, вычистит её имя из правил и подтянет нумерацию, чтобы не осталось дырки.'
+/** Языки интерфейса: код и самоназвание. Сами тексты лежат в web/i18n/<код>.json. */
+const LANGS = [
+    {code: 'en', name: 'English'},
+    {code: 'ru', name: 'Русский'},
+    {code: 'de', name: 'Deutsch'},
+    {code: 'es', name: 'Español'},
+    {code: 'fr', name: 'Français'},
+    {code: 'pt', name: 'Português'},
+    {code: 'pt-BR', name: 'Português (Brasil)'},
+    {code: 'ja', name: '日本語'},
+    {code: 'ko', name: '한국어'},
+    {code: 'zh-CN', name: '简体中文'}
+];
+
+/** Загруженные словари. Английский держим всегда: им закрываются пропуски в остальных переводах. */
+const I18N = {};
+
+async function loadLanguage(code) {
+    if (I18N[code]) {
+        return true;
     }
-};
+    try {
+        const response = await fetch('/i18n/' + code + '.json');
+        if (!response.ok) {
+            return false;
+        }
+        I18N[code] = await response.json();
+        return true;
+    } catch (error) {
+        return false;                                    // перевода нет — обойдёмся английским
+    }
+}
+
+/** Приводит системный или браузерный тег к тому, что у нас есть: ru-RU к ru, zh к zh-CN. */
+function matchLanguage(tag) {
+    if (!tag) {
+        return null;
+    }
+    const codes = LANGS.map(lang => lang.code);
+    if (codes.includes(tag)) {
+        return tag;
+    }
+    const short = tag.slice(0, 2);
+    return codes.find(code => code === short)
+        || codes.find(code => code.startsWith(short + '-')) || null;
+}
 
 /** Язык, на котором говорит браузер: до ответа сервера это лучшая догадка о языке пользователя. */
 function browserLanguage() {
-    const wanted = (navigator.languages || [navigator.language || '']).map(code => code.slice(0, 2));
-    return wanted.find(code => I18N[code]) || 'en';
+    for (const tag of (navigator.languages || [navigator.language || ''])) {
+        const known = matchLanguage(tag);
+        if (known) {
+            return known;
+        }
+    }
+    return 'en';
 }
 
 const state = {
@@ -229,7 +80,7 @@ const state = {
     planId: null
 };
 
-const t = key => (I18N[state.lang][key] || I18N.en[key] || key);
+const t = key => ((I18N[state.lang] || {})[key] || (I18N.en || {})[key] || key);
 const $ = sel => document.querySelector(sel);
 
 /** quiet — ошибку разбирает вызывающий: например, запомненная папка просто исчезла с диска. */
@@ -292,10 +143,11 @@ async function loadSetup() {
     state.found = await api('locate');
     $('#app-version').textContent = state.found.appVersion;
     // язык системы важнее языка браузера, но выбор пользователя важнее обоих
-    if (!localStorage.getItem('sps-lang') && I18N[state.found.systemLang]
-            && state.found.systemLang !== state.lang) {
-        state.lang = state.found.systemLang;
-        $('#lang').value = state.lang;
+    const system = matchLanguage(state.found.systemLang);
+    if (!localStorage.getItem('sps-lang') && system && system !== state.lang
+            && await loadLanguage(system)) {
+        state.lang = system;
+        $('#lang').value = system;
         applyLanguage();
     }
     const games = $('#games');
@@ -1108,10 +960,17 @@ document.querySelectorAll('nav button').forEach(button =>
 document.querySelectorAll('[data-close]').forEach(button =>
     button.onclick = () => $('#' + button.dataset.close).classList.add('hidden'));
 
+LANGS.forEach(lang => {
+    const option = document.createElement('option');
+    option.value = lang.code;
+    option.textContent = lang.name;
+    $('#lang').append(option);
+});
 $('#lang').value = state.lang;
-$('#lang').onchange = event => {
+$('#lang').onchange = async event => {
     state.lang = event.target.value;
     localStorage.setItem('sps-lang', state.lang);
+    await loadLanguage(state.lang);
     applyLanguage();
 };
 $('#refresh-audit').onclick = refreshAudit;
@@ -1161,5 +1020,13 @@ $('#scan-cancel').onclick = async () => {
     showScanProgress(null);
 };
 
-applyLanguage();
-loadSetup().catch(error => toast(String(error)));
+/** Английский нужен всегда как запасной, выбранный язык — поверх него. */
+(async function start() {
+    await loadLanguage('en');
+    if (state.lang !== 'en' && !await loadLanguage(state.lang)) {
+        state.lang = 'en';
+        $('#lang').value = 'en';
+    }
+    applyLanguage();
+    loadSetup().catch(error => toast(String(error)));
+})();
