@@ -1,0 +1,10 @@
+# Переводы строк задаются здесь, а не настройкой клиента: gradlew с CRLF не запускается на Linux.
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jar binary
+*.ico binary
+*.icns binary
