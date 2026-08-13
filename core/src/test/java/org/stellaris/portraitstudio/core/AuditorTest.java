@@ -7,9 +7,11 @@ import org.stellaris.portraitstudio.core.audit.Issue;
 import org.stellaris.portraitstudio.core.audit.SetCoverage;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -70,6 +72,39 @@ class AuditorTest {
 
     @Test
     void doesNotComplainAboutGroupsThatMatchSlots() throws IOException {
-        assertEquals(0, report().issuesOf(Issue.Type.ORPHAN_GROUP).size());
+        List<String> named = new ArrayList<>();
+        for (Issue.Type type : List.of(Issue.Type.ORPHAN_GROUP, Issue.Type.GROUP_OVERRIDES_VANILLA,
+                Issue.Type.GROUP_CALLED_BY_SCRIPT)) {
+            report().issuesOf(type).forEach(issue -> named.add(issue.subject()));
+        }
+        assertFalse(named.contains("mam1"));
+        assertFalse(named.contains("mam4"));
+    }
+
+    @Test
+    void tellsApartAGroupThatTakesOverAVanillaPortrait() throws IOException {
+        List<Issue> issues = report().issuesOf(Issue.Type.GROUP_OVERRIDES_VANILLA);
+
+        // mam12 — ванильный портрет вне наборов: одноимённая группа его подменяет, и это норма
+        assertEquals(1, issues.size());
+        assertEquals("mam12", issues.get(0).subject());
+    }
+
+    @Test
+    void tellsApartAGroupThatAScriptAsksForByName() throws IOException {
+        List<Issue> issues = report().issuesOf(Issue.Type.GROUP_CALLED_BY_SCRIPT);
+
+        assertEquals(1, issues.size());
+        assertEquals("pirates", issues.get(0).subject());
+        assertTrue(issues.get(0).detail().endsWith("z_marauders.txt"),
+                "надо показать файл, который зовёт имя: " + issues.get(0).detail());
+    }
+
+    @Test
+    void keepsOnlyTrulyUnusedGroupsAsAProblem() throws IOException {
+        List<Issue> issues = report().issuesOf(Issue.Type.ORPHAN_GROUP);
+
+        assertEquals(1, issues.size());
+        assertEquals("forgotten_group", issues.get(0).subject());
     }
 }

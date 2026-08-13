@@ -20,7 +20,7 @@ class ParadoxParserTest {
 
         ParadoxNode portraits = root.firstByKey("portraits");
         assertNotNull(portraits);
-        assertEquals(4, portraits.children().size());
+        assertEquals(5, portraits.children().size());
         assertEquals("portrait_mammalian_01_entity", portraits.firstByKey("mam1").valueOf("entity"));
 
         ParadoxNode groups = root.firstByKey("portrait_groups");

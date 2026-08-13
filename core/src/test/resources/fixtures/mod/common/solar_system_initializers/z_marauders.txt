@@ -1,0 +1,9 @@
+# Скрипт зовёт портрет по имени, мимо слотов и наборов — так делают мародёры и события.
+test_marauder_home = {
+	class = "sc_g"
+	country = {
+		species = {
+			portrait = pirates
+		}
+	}
+}

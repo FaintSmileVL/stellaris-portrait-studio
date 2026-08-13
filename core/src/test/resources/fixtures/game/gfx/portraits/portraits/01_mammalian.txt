@@ -3,6 +3,7 @@ portraits = {
 	mam4_f = {	entity = "portrait_mammalian_04_entity" }
 	mam4_m = {	entity = "portrait_mammalian_04_entity" }
 	mam9 = {	entity = "portrait_mammalian_09_entity" }
+	mam12 = {	entity = "portrait_mammalian_12_entity" }
 }
 portrait_groups = {
 	mam4 = {

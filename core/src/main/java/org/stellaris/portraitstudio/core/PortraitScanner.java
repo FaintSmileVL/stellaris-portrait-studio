@@ -4,15 +4,21 @@ import org.stellaris.portraitstudio.core.paradox.ParadoxNode;
 import org.stellaris.portraitstudio.core.paradox.ParadoxParser;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Читает портретные базы игры или мода. Ничего не печатает и ничего не пишет на диск.
@@ -20,6 +26,12 @@ import java.util.Set;
 public class PortraitScanner {
     public static final String PORTRAIT_SETS_DIR = "common/portrait_sets";
     public static final String PORTRAITS_DIR = "gfx/portraits/portraits";
+
+    /** Где скрипты задают портрет по имени: прескриптованные империи, инициализаторы, события. */
+    private static final List<String> SCRIPT_DIRS =
+            Arrays.asList("common", "events", "prescripted_countries");
+    private static final Pattern PORTRAIT_CALL =
+            Pattern.compile("portrait\\s*=\\s*\"?([A-Za-z0-9_]+)\"?");
 
     /** Ключи блоков, внутри которых перечислены имена портретов набора. */
     private static final Set<String> SLOT_LIST_KEYS = new LinkedHashSet<>(Arrays.asList(
@@ -67,6 +79,37 @@ public class PortraitScanner {
                 collectSlots(child, into);
             }
         }
+    }
+
+    /**
+     * Имена портретов, которые скрипты зовут напрямую — мимо слотов и наборов. Так устроены
+     * прескриптованные империи, мародёры и события: {@code portrait = human_female_05}.
+     *
+     * @return имя портрета -> файл, где оно встретилось первым
+     */
+    public static Map<String, String> readScriptedPortraits(Path root) throws IOException {
+        Map<String, String> called = new LinkedHashMap<>();
+        for (String dir : SCRIPT_DIRS) {
+            Path start = root.resolve(dir);
+            if (!Files.isDirectory(start)) {
+                continue;
+            }
+            List<Path> files = new ArrayList<>();
+            try (Stream<Path> walk = Files.walk(start)) {
+                walk.filter(Files::isRegularFile)
+                        .filter(path -> path.getFileName().toString().endsWith(".txt"))
+                        .forEach(files::add);
+            }
+            for (Path file : files) {
+                // кодировки в файлах игры разные, но нам нужны только имена из латиницы
+                String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+                Matcher matcher = PORTRAIT_CALL.matcher(text);
+                while (matcher.find()) {
+                    called.putIfAbsent(matcher.group(1), root.relativize(file).toString().replace('\\', '/'));
+                }
+            }
+        }
+        return called;
     }
 
     public static PortraitData readPortraits(Path root) throws IOException {

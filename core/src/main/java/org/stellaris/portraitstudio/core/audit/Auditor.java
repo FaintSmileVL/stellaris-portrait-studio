@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+
 /**
  * Сверяет мод с установленной игрой.
  * <p>
@@ -62,6 +63,13 @@ public class Auditor {
             sets.addAll(PortraitScanner.readPortraitSets(dependency));
         }
 
+        // имена, которые зовут напрямую из скриптов: без них любая подмена выглядит бесхозной
+        Map<String, String> scripted = new LinkedHashMap<>(PortraitScanner.readScriptedPortraits(gameDir));
+        scripted.putAll(PortraitScanner.readScriptedPortraits(modDir));
+        for (Path companion : companions) {
+            scripted.putAll(PortraitScanner.readScriptedPortraits(companion));
+        }
+
         AuditReport report = new AuditReport();
         Set<String> allSlots = new TreeSet<>();
         for (PortraitSet set : sets) {
@@ -76,12 +84,12 @@ public class Auditor {
         }
         report.coverage().sort((a, b) -> Integer.compare(b.total(), a.total()));
 
-        collectIssues(report, mod, vanilla, known, allSlots);
+        collectIssues(report, mod, vanilla, known, allSlots, scripted);
         return report;
     }
 
     private void collectIssues(AuditReport report, PortraitData mod, PortraitData vanilla,
-                               PortraitData known, Set<String> allSlots) {
+                               PortraitData known, Set<String> allSlots, Map<String, String> scripted) {
         for (String broken : mod.brokenTextures) {
             int split = broken.indexOf(" -> ");
             report.issues().add(new Issue(Issue.Type.BROKEN_TEXTURE,
@@ -119,8 +127,18 @@ public class Auditor {
             }
         }
 
+        // Группа вне слотов работает, если её имя — ванильный портрет или его зовёт скрипт.
+        // Всё остальное игра не покажет: обычно это опечатка или остаток от переименования.
         for (String group : mod.groups) {
-            if (!allSlots.contains(group) && !mod.referenced.contains(group)) {
+            if (allSlots.contains(group) || mod.referenced.contains(group)) {
+                continue;
+            }
+            String script = scripted.get(group);
+            if (vanilla.declared.contains(group) || vanilla.groups.contains(group)) {
+                report.issues().add(new Issue(Issue.Type.GROUP_OVERRIDES_VANILLA, group, script));
+            } else if (script != null) {
+                report.issues().add(new Issue(Issue.Type.GROUP_CALLED_BY_SCRIPT, group, script));
+            } else {
                 report.issues().add(new Issue(Issue.Type.ORPHAN_GROUP, group, null));
             }
         }

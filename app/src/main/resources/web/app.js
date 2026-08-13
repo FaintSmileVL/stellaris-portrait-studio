@@ -76,8 +76,13 @@ const I18N = {
         'desc.ADD_INSTEAD_OF_SET': 'Portrait groups merge instead of replacing. With add the vanilla portraits stay in the list; set clears them first.',
         'type.DANGLING_REFERENCE': 'References to nothing',
         'desc.DANGLING_REFERENCE': 'A group lists a portrait that exists neither in your mod nor in the game.',
-        'type.ORPHAN_GROUP': 'Groups outside any slot',
-        'desc.ORPHAN_GROUP': 'Not an error if a script calls the name directly (portrait = name), which is how prescripted empires work.',
+        'type.GROUP_OVERRIDES_VANILLA': 'Groups that take over a vanilla portrait',
+        'desc.GROUP_OVERRIDES_VANILLA': 'The name matches a vanilla portrait, so the group replaces it. This is how a portrait defined by a 3D model gets replaced at all — nothing to fix here.',
+        'type.GROUP_CALLED_BY_SCRIPT': 'Groups a script asks for by name',
+        'desc.GROUP_CALLED_BY_SCRIPT': 'Not a slot, but a script says portrait = name — prescripted empires, marauders, events. The file that asks for it is shown next to the name.',
+        'type.ORPHAN_GROUP': 'Groups nothing asks for',
+        'desc.ORPHAN_GROUP': 'The name is not a slot, not a vanilla portrait, and no script mentions it. Usually a typo or a leftover after renaming: the game will never show this group.',
+        'issues.show': 'Show the list',
         'type.DUPLICATE_IMAGE': 'Duplicate images',
         'desc.DUPLICATE_IMAGE': 'Different portrait names point at byte-identical pictures, so two slots show the same face.'
     },
@@ -154,8 +159,13 @@ const I18N = {
         'desc.ADD_INSTEAD_OF_SET': 'Группы портретов сливаются, а не заменяются. С add ванильные портреты остаются в списке; set сначала очищает его.',
         'type.DANGLING_REFERENCE': 'Ссылки в никуда',
         'desc.DANGLING_REFERENCE': 'Группа перечисляет портрет, которого нет ни в моде, ни в игре.',
-        'type.ORPHAN_GROUP': 'Группы вне слотов',
-        'desc.ORPHAN_GROUP': 'Не ошибка, если имя зовут напрямую из скрипта (portrait = имя) — так устроены прескриптованные империи.',
+        'type.GROUP_OVERRIDES_VANILLA': 'Группы, подменяющие ванильный портрет',
+        'desc.GROUP_OVERRIDES_VANILLA': 'Имя совпадает с ванильным портретом, поэтому группа его перехватывает. Только так и можно заменить портрет, заданный 3D-моделью, — чинить нечего.',
+        'type.GROUP_CALLED_BY_SCRIPT': 'Группы, которые зовут по имени из скрипта',
+        'desc.GROUP_CALLED_BY_SCRIPT': 'Это не слот, но в скрипте написано portrait = имя — так устроены прескриптованные империи, мародёры и события. Рядом с именем указан файл, который его зовёт.',
+        'type.ORPHAN_GROUP': 'Группы, которые никто не зовёт',
+        'desc.ORPHAN_GROUP': 'Имя не слот, не ванильный портрет, и ни один скрипт его не упоминает. Обычно это опечатка или остаток после переименования: игра такую группу не покажет.',
+        'issues.show': 'Показать список',
         'type.DUPLICATE_IMAGE': 'Одинаковые картинки',
         'desc.DUPLICATE_IMAGE': 'Разные имена портретов ведут на побайтово одинаковые картинки, поэтому два слота показывают одно лицо.'
     }
@@ -512,6 +522,11 @@ function renderSlotSelection() {
 
 /* ---------- Issues ---------- */
 
+/** Разбор того, что игра молча пропустит, — но эти два случая означают «работает как задумано». */
+const EXPECTED_TYPES = ['GROUP_OVERRIDES_VANILLA', 'GROUP_CALLED_BY_SCRIPT'];
+/** Длинный список прячем под раскрывающийся заголовок: имён бывает под сотню. */
+const LIST_LIMIT = 8;
+
 function renderIssues(issues) {
     const box = $('#issue-list');
     box.innerHTML = '';
@@ -521,15 +536,28 @@ function renderIssues(issues) {
     }
     const byType = {};
     issues.forEach(issue => (byType[issue.type] = byType[issue.type] || []).push(issue));
-    Object.keys(byType).forEach(type => {
+    const weight = type => (byType[type][0].fixable ? 0 : EXPECTED_TYPES.includes(type) ? 2 : 1);
+    Object.keys(byType).sort((a, b) => weight(a) - weight(b)).forEach(type => {
         const group = byType[type];
+        const expected = EXPECTED_TYPES.includes(type);
         const block = document.createElement('div');
-        block.className = 'issue ' + (type === 'ORPHAN_GROUP' ? 'info' : group[0].fixable ? 'blocking' : '');
-        const items = group.slice(0, 60)
-            .map(issue => issue.subject + (issue.detail ? ' → ' + issue.detail : '')).join('\n');
-        block.innerHTML = `<h3>${t('type.' + type)} — ${group.length}</h3>
-                           <p>${t('desc.' + type)}</p>
-                           <div class="items">${items.replace(/\n/g, '<br>')}</div>`;
+        block.className = 'issue ' + (expected ? 'info' : group[0].fixable ? 'blocking' : '');
+        block.innerHTML = `<h3>${t('type.' + type)} — ${group.length}</h3><p>${t('desc.' + type)}</p>`;
+
+        const lines = group.slice(0, 60)
+            .map(issue => issue.subject + (issue.detail ? ' → ' + issue.detail : ''));
+        const items = document.createElement('div');
+        items.className = 'items';
+        items.textContent = lines.join('\n');
+        if (expected || lines.length > LIST_LIMIT) {
+            const folded = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = `${t('issues.show')} (${group.length})`;
+            folded.append(summary, items);
+            block.append(folded);
+        } else {
+            block.append(items);
+        }
         box.append(block);
     });
 }

@@ -222,8 +222,12 @@ public class Cli {
                 return "Группы с add вместо set (ваниль остаётся в выборе)";
             case DANGLING_REFERENCE:
                 return "Ссылки на портреты, которых нет ни в моде, ни в игре";
+            case GROUP_OVERRIDES_VANILLA:
+                return "Группы, подменяющие ванильный портрет (так и надо)";
+            case GROUP_CALLED_BY_SCRIPT:
+                return "Группы вне слотов, которые зовут скрипты по имени";
             case ORPHAN_GROUP:
-                return "Группы вне слотов (не ошибка, если их зовут из скрипта)";
+                return "Группы, которые никто не зовёт: ни слот, ни ваниль, ни скрипт";
             case DUPLICATE_IMAGE:
                 return "Одинаковые картинки под разными именами";
             default:

@@ -13,4 +13,16 @@ portrait_groups = {
 		default = anime_01
 		species = { set = { portraits = { anime_01 ghost_portrait } } }
 	}
+	mam12 = {
+		default = anime_00
+		species = { set = { portraits = { anime_00 } } }
+	}
+	pirates = {
+		default = anime_01
+		species = { set = { portraits = { anime_01 } } }
+	}
+	forgotten_group = {
+		default = anime_00
+		species = { set = { portraits = { anime_00 } } }
+	}
 }
