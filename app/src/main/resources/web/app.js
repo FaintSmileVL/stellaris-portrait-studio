@@ -27,6 +27,9 @@ const I18N = {
             + ' versions come back.',
         'backup.done': 'Restored: ',
         'backup.removed': ', removed: ',
+        'import.found': 'Images in this folder: ',
+        'import.shownPart': ', showing the first ',
+        'import.empty': 'No readable images here. Supported: png, jpg, bmp, gif.',
         'import.hint': 'Turn a folder of images into a portrait set that takes over a vanilla slot.',
         'import.folder': 'Folder with images', 'import.name': 'Set name', 'import.slot': 'Vanilla slot to take over',
         'sel.none': 'Nothing selected', 'sel.game': 'Game', 'sel.mod': 'Mod',
@@ -73,6 +76,9 @@ const I18N = {
             + ' версии вернутся на место.',
         'backup.done': 'Возвращено файлов: ',
         'backup.removed': ', удалено созданных: ',
+        'import.found': 'Картинок в папке: ',
+        'import.shownPart': ', показаны первые ',
+        'import.empty': 'Читаемых картинок здесь нет. Понимаются png, jpg, bmp, gif.',
         'import.hint': 'Превратить папку с картинками в набор портретов, который перехватывает ванильный слот.',
         'import.folder': 'Папка с картинками', 'import.name': 'Имя набора', 'import.slot': 'Ванильный слот',
         'sel.none': 'Ничего не выбрано', 'sel.game': 'Игра', 'sel.mod': 'Мод',
@@ -457,6 +463,39 @@ async function planImport() {
     }));
 }
 
+/** Что именно уедет в мод: до применения это единственный способ увидеть картинки. */
+async function showImportPreview(path) {
+    const count = $('#import-count');
+    const grid = $('#import-preview');
+    grid.innerHTML = '';
+    count.textContent = '';
+    if (!path) {
+        return;
+    }
+    let listing;
+    try {
+        listing = await api('images', {path: path});
+    } catch (error) {
+        return;                                          // папки нет — сообщение уже показано
+    }
+    if (!listing.total) {
+        count.textContent = t('import.empty');
+        return;
+    }
+    count.textContent = t('import.found') + listing.total
+        + (listing.images.length < listing.total ? t('import.shownPart') + listing.images.length : '');
+    listing.images.forEach(image => {
+        const figure = document.createElement('figure');
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(image.path)}`;
+        const caption = document.createElement('figcaption');
+        caption.textContent = image.name;
+        figure.append(img, caption);
+        grid.append(figure);
+    });
+}
+
 function showPlan(plan) {
     state.planId = plan.id;
     $('#plan-title').textContent = plan.title;
@@ -586,12 +625,14 @@ $('#show-workshop').onchange = event => {
 };
 
 $('#import-from').value = localStorage.getItem('sps-import-from') || '';
+$('#import-from').onchange = event => showImportPreview(event.target.value.trim());
 $('#import-browse').onclick = () => openPicker($('#import-from').value.trim(), path => {
     $('#import-from').value = path;
     localStorage.setItem('sps-import-from', path);
     if (!$('#import-name').value.trim()) {
         $('#import-name').value = suggestSetName(path);
     }
+    showImportPreview(path);
 });
 $('#picker-choose').onclick = () => {
     $('#picker-panel').classList.add('hidden');

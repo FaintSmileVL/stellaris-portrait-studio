@@ -17,6 +17,8 @@ public class Session {
     private volatile Path modDir;
     /** Моды, которые грузятся вместе с выбранным: их портреты тоже закрывают слоты. */
     private volatile List<Path> companions = List.of();
+    /** Папка, которую пользователь открыл для импорта: только из неё показываем чужие картинки. */
+    private volatile Path importDir;
 
     private final Map<String, ChangeSet> plans = new ConcurrentHashMap<>();
     private final AtomicInteger planCounter = new AtomicInteger();
@@ -37,6 +39,15 @@ public class Session {
         this.gameDir = gameDir;
         this.modDir = modDir;
         this.companions = List.copyOf(companions);
+    }
+
+    public Path importDir() {
+        return importDir;
+    }
+
+    /** Разрешает показывать миниатюры из этой папки — одной, той, что открыта на вкладке импорта. */
+    public void openForImport(Path dir) {
+        this.importDir = dir;
     }
 
     public boolean ready() {

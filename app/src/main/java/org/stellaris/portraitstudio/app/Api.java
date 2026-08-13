@@ -33,6 +33,9 @@ import java.util.Map;
 
 /** Обработчики API. Вся логика живёт в ядре, здесь только перевод в JSON и обратно. */
 public class Api {
+    /** Сколько миниатюр показываем на папку: их читает диск, а решение принимается по первым. */
+    private static final int PREVIEW_LIMIT = 60;
+
     /** Ответ сервера: статус, тип и тело. */
     public static class Response {
         final int status;
@@ -91,6 +94,8 @@ public class Api {
                 return backups();
             case "restore":
                 return restore(query.get("stamp"));
+            case "images":
+                return images(query.get("path"));
             case "thumb":
                 return thumb(query.get("path"), query.get("size"));
             default:
@@ -518,6 +523,35 @@ public class Api {
         return Response.error("нет такой точки отката: " + stamp);
     }
 
+    /**
+     * Картинки папки, выбранной для импорта. Заодно эта папка становится единственной посторонней,
+     * из которой разрешены миниатюры: иначе показать их было бы нельзя, а разрешать весь диск нельзя.
+     */
+    private Response images(String rawPath) throws IOException {
+        if (rawPath == null || rawPath.isEmpty()) {
+            return Response.error("нужен путь к папке");
+        }
+        Path dir = Paths.get(rawPath).toAbsolutePath().normalize();
+        if (!Files.isDirectory(dir)) {
+            return Response.error("не папка: " + dir);
+        }
+        List<Path> files = Images.listImages(dir);
+        session.openForImport(dir);
+
+        List<String> shown = new ArrayList<>();
+        for (Path file : files.subList(0, Math.min(files.size(), PREVIEW_LIMIT))) {
+            shown.add(Json.object()
+                    .field("name", file.getFileName().toString())
+                    .field("path", file.toString())
+                    .end());
+        }
+        return Response.json(Json.object()
+                .field("path", dir.toString())
+                .field("total", files.size())
+                .raw("images", Json.array(shown))
+                .end());
+    }
+
     /** Миниатюра портрета. Отдаём только то, что лежит внутри выбранных игры и мода. */
     private Response thumb(String rawPath, String rawSize) throws IOException {
         if (!session.ready() || rawPath == null) {
@@ -526,6 +560,9 @@ public class Api {
         Path file = Paths.get(rawPath).toAbsolutePath().normalize();
         List<Path> allowed = modAndCompanions();
         allowed.add(session.gameDir());
+        if (session.importDir() != null) {
+            allowed.add(session.importDir());
+        }
         boolean inside = allowed.stream().anyMatch(dir -> file.startsWith(dir.toAbsolutePath().normalize()));
         if (!inside) {
             return new Response(403, "text/plain", "вне разрешённых папок".getBytes(StandardCharsets.UTF_8));
