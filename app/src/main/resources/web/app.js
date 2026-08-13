@@ -653,14 +653,9 @@ async function planDuplicates(only) {
         {only: (only || []).join('|'), renumber: state.renumber ? '1' : '0'}));
 }
 
-/** Пустой план не показываем панелью: раньше кнопка «чинила» и внешне не происходило ничего. */
 async function planFix() {
     const plan = await api('plan/fix');
-    if (!plan.changes.length) {
-        toast(t('fix.nothing'));
-        return;
-    }
-    showPlan(plan);
+    showPlan(plan.changes.length ? plan : Object.assign({}, plan, {notes: [t('fix.nothing')]}));
 }
 
 async function planImport() {
@@ -827,6 +822,12 @@ function startRubberBand(event) {
 }
 
 function showPlan(plan) {
+    // Пустой план панелью не показываем: получилось бы окно с недоступной кнопкой «Применить»
+    // и без объяснения, почему она недоступна.
+    if (!plan.changes.length) {
+        toast(plan.notes.length ? plan.notes[0] : t('plan.nothing'));
+        return;
+    }
     state.planId = plan.id;
     $('#plan-title').textContent = plan.title;
     const body = $('#plan-body');
@@ -837,9 +838,6 @@ function showPlan(plan) {
         line.textContent = note;
         body.append(line);
     });
-    if (!plan.changes.length) {
-        body.insertAdjacentHTML('beforeend', `<p class="hint">${t('plan.nothing')}</p>`);
-    }
     // Файлы правил показываем целиком — их немного, и содержимое важно. Картинок бывают сотни:
     // построчный список ничего не сообщает, кроме своей длины, поэтому сначала счёт по папкам.
     plan.changes.filter(change => change.kind === 'WRITE_TEXT').forEach(change => {
@@ -896,6 +894,8 @@ async function applyPlan() {
         + (result.backup ? ' · ' + t('plan.backup') + result.backup : '');
     state.planId = null;
     $('#plan-apply').disabled = true;
+    // мод изменился: прежние копии уже удалены, и отмеченные пути ведут в никуда
+    state.pickedDupes = [];
     await refreshAudit();
 }
 
