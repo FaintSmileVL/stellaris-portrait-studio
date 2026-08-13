@@ -1,6 +1,7 @@
 package org.stellaris.portraitstudio.app;
 
 import org.stellaris.portraitstudio.core.GameLocator;
+import org.stellaris.portraitstudio.core.ModEntry;
 import org.stellaris.portraitstudio.core.audit.AuditReport;
 import org.stellaris.portraitstudio.core.audit.Auditor;
 import org.stellaris.portraitstudio.core.audit.Issue;
@@ -13,6 +14,7 @@ import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -53,11 +55,20 @@ public class Cli {
             System.err.println("Укажите мод через --mod");
             return 2;
         }
+        if (!Files.isDirectory(modDir)) {
+            System.err.println("Папки мода нет: " + modDir);
+            return 2;
+        }
         boolean apply = options.containsKey("apply");
 
         // откат живёт внутри мода и об игре ничего не знает — искать её здесь незачем
         if (command.equals("restore")) {
             return restore(modDir, options.get("stamp"), apply);
+        }
+
+        if (!ModEntry.isMod(modDir)) {
+            System.err.println("В папке нет " + ModEntry.DESCRIPTOR + ", игра такой мод не увидит: " + modDir);
+            return 2;
         }
 
         Path gameDir = resolveGame(options.get("game"));

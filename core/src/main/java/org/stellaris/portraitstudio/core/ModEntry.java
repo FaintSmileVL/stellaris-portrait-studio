@@ -9,6 +9,9 @@ import java.nio.file.Path;
 
 /** Мод на диске: папка плюс то, что написано в его descriptor.mod. */
 public class ModEntry {
+    /** Файл, по которому игра узнаёт мод: без него папка для неё просто папка. */
+    public static final String DESCRIPTOR = "descriptor.mod";
+
     private final Path dir;
     private final String name;
     private final String version;
@@ -26,10 +29,14 @@ public class ModEntry {
         this.workshop = workshop;
     }
 
+    public static boolean isMod(Path dir) {
+        return Files.isRegularFile(dir.resolve(DESCRIPTOR));
+    }
+
     /** Читает descriptor.mod; возвращает null, если это не папка мода. */
     public static ModEntry read(Path dir, boolean workshop) {
-        Path descriptor = dir.resolve("descriptor.mod");
-        if (!Files.isRegularFile(descriptor)) {
+        Path descriptor = dir.resolve(DESCRIPTOR);
+        if (!isMod(dir)) {
             return null;
         }
         try {

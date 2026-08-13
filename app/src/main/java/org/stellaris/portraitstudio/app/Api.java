@@ -184,8 +184,9 @@ public class Api {
 
     /**
      * @param also соседние моды через '|': запятая встречается в именах папок, а вертикальная черта
-     *             в путях Windows запрещена. Исчезнувшие с диска папки молча выпадают — список
-     *             приходит из сохранённого выбора и мог устареть, поэтому в ответе он уже очищенный.
+     *             в путях Windows запрещена. Всё, что больше не является модом, молча выпадает —
+     *             список приходит из сохранённого выбора и мог устареть, поэтому в ответе он
+     *             уже очищенный.
      */
     private Response select(String game, String mod, String also) {
         if (game == null || mod == null) {
@@ -194,10 +195,14 @@ public class Api {
         Path gameDir = Paths.get(game);
         Path modDir = Paths.get(mod);
         if (!Files.isDirectory(gameDir.resolve(PortraitScanner.PORTRAIT_SETS_DIR))) {
-            return Response.error("в папке игры нет common/portrait_sets");
+            return Response.error("в папке игры нет common/portrait_sets: " + gameDir);
         }
         if (!Files.isDirectory(modDir)) {
-            return Response.error("папка мода не найдена");
+            return Response.error("папка мода не найдена: " + modDir);
+        }
+        // без дескриптора игра мод не увидит, а аудит показал бы пустое покрытие вместо ошибки
+        if (!ModEntry.isMod(modDir)) {
+            return Response.error("в папке нет " + ModEntry.DESCRIPTOR + ", это не мод: " + modDir);
         }
 
         List<Path> companions = new ArrayList<>();
@@ -205,7 +210,7 @@ public class Api {
         if (also != null && !also.isEmpty()) {
             for (String path : also.split("\\|")) {
                 Path companion = Paths.get(path);
-                if (!path.isEmpty() && !companion.equals(modDir) && Files.isDirectory(companion)) {
+                if (!path.isEmpty() && !companion.equals(modDir) && ModEntry.isMod(companion)) {
                     companions.add(companion);
                     companionPaths.add(companion.toString());
                 }
