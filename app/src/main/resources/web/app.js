@@ -6,10 +6,14 @@ const I18N = {
     en: {
         'tab.setup': 'Setup', 'tab.coverage': 'Coverage', 'tab.issues': 'Issues', 'tab.import': 'Import',
         'setup.game': 'Game', 'setup.mod': 'Mod', 'setup.manual': 'Pick a folder manually',
+        'setup.workshop': 'Also show Workshop mods (Steam overwrites them on update)',
+        'setup.noMods': 'No mods with portraits in ',
         'col.set': 'Set', 'col.class': 'Class', 'col.covered': 'Covered', 'col.missing': 'Uncovered slots',
         'action.refresh': 'Refresh', 'action.duplicates': 'Scan for duplicate images',
         'action.fixOverrides': 'Fix vanilla overrides', 'action.preview': 'Preview',
-        'action.apply': 'Apply', 'action.fill': 'Distribute',
+        'action.apply': 'Apply', 'action.fill': 'Distribute', 'action.browse': 'Browse…',
+        'picker.title': 'Pick a folder', 'picker.choose': 'Use this folder',
+        'picker.images': 'Images here', 'picker.roots': 'Drives',
         'import.hint': 'Turn a folder of images into a portrait set that takes over a vanilla slot.',
         'import.folder': 'Folder with images', 'import.name': 'Set name', 'import.slot': 'Vanilla slot to take over',
         'sel.none': 'Nothing selected', 'sel.game': 'Game', 'sel.mod': 'Mod',
@@ -35,10 +39,14 @@ const I18N = {
     ru: {
         'tab.setup': 'Настройка', 'tab.coverage': 'Покрытие', 'tab.issues': 'Проблемы', 'tab.import': 'Импорт',
         'setup.game': 'Игра', 'setup.mod': 'Мод', 'setup.manual': 'Выбрать папку вручную',
+        'setup.workshop': 'Показывать и моды мастерской (Steam перезапишет их при обновлении)',
+        'setup.noMods': 'Модов с портретами нет в папке ',
         'col.set': 'Набор', 'col.class': 'Класс', 'col.covered': 'Закрыто', 'col.missing': 'Незакрытые слоты',
         'action.refresh': 'Обновить', 'action.duplicates': 'Искать дубликаты картинок',
         'action.fixOverrides': 'Починить ванильные подмены', 'action.preview': 'Предпросмотр',
-        'action.apply': 'Применить', 'action.fill': 'Раздать',
+        'action.apply': 'Применить', 'action.fill': 'Раздать', 'action.browse': 'Обзор…',
+        'picker.title': 'Выбор папки', 'picker.choose': 'Выбрать эту папку',
+        'picker.images': 'Картинок здесь', 'picker.roots': 'Диски',
         'import.hint': 'Превратить папку с картинками в набор портретов, который перехватывает ванильный слот.',
         'import.folder': 'Папка с картинками', 'import.name': 'Имя набора', 'import.slot': 'Ванильный слот',
         'sel.none': 'Ничего не выбрано', 'sel.game': 'Игра', 'sel.mod': 'Мод',
@@ -65,6 +73,8 @@ const I18N = {
 
 const state = {
     lang: localStorage.getItem('sps-lang') || 'en',
+    showWorkshop: localStorage.getItem('sps-workshop') === '1',
+    found: null,
     game: null,
     mod: null,
     audit: null,
@@ -74,13 +84,16 @@ const state = {
 const t = key => (I18N[state.lang][key] || I18N.en[key] || key);
 const $ = sel => document.querySelector(sel);
 
-async function api(path, params) {
+/** quiet — ошибку разбирает вызывающий: например, запомненная папка просто исчезла с диска. */
+async function api(path, params, quiet) {
     const query = new URLSearchParams(params || {});
     const response = await fetch('/api/' + path + (query.toString() ? '?' + query : ''),
         {headers: {'X-SPS-Token': TOKEN}});
     const data = await response.json();
     if (data.error) {
-        toast(data.error);
+        if (!quiet) {
+            toast(data.error);
+        }
         throw new Error(data.error);
     }
     return data;
@@ -96,6 +109,9 @@ function toast(message) {
 function applyLanguage() {
     document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
     renderSelection();
+    if (state.found) {
+        renderMods();
+    }
     if (state.audit) {
         renderCoverage();
         renderIssues(state.audit.issues);
@@ -114,21 +130,38 @@ function renderSelection() {
 /* ---------- Setup ---------- */
 
 async function loadSetup() {
-    const found = await api('locate');
+    state.found = await api('locate');
     const games = $('#games');
     games.innerHTML = '';
-    found.games.forEach(game => games.append(card(game.path, game.version || '', () => selectGame(game))));
-    if (found.games.length === 1) {
-        selectGame(found.games[0], true);
+    state.found.games.forEach(game =>
+        games.append(card(game.path, game.version || '', () => selectGame(game))));
+    if (state.found.games.length === 1) {
+        selectGame(state.found.games[0], true);
     }
-
-    const mods = $('#mods');
-    mods.innerHTML = '';
-    found.mods.forEach(mod => {
-        const meta = [mod.supported || '?', mod.workshop ? 'workshop' : 'local'].join(' · ');
-        mods.append(card(mod.name, meta + '\n' + mod.path, () => selectMod(mod)));
-    });
+    renderMods();
     browse('');
+}
+
+/**
+ * По умолчанию показываем только моды из локальной папки Paradox: мастерская — это скачанные копии,
+ * которые Steam перезапишет, править их бессмысленно.
+ */
+function renderMods() {
+    const box = $('#mods');
+    box.innerHTML = '';
+    const list = state.found.mods.concat(state.showWorkshop ? state.found.workshopMods : []);
+    if (!list.length) {
+        box.innerHTML = `<p class="hint">${t('setup.noMods')}${state.found.localModsDir}</p>`;
+        return;
+    }
+    list.forEach(mod => {
+        const meta = [mod.supported || '?', mod.workshop ? 'workshop' : 'local'].join(' · ');
+        const el = card(mod.name, meta + '\n' + mod.path, () => selectMod(mod));
+        if (state.mod && state.mod.path === mod.path) {
+            el.classList.add('selected');
+        }
+        box.append(el);
+    });
 }
 
 function card(title, meta, onClick) {
@@ -193,6 +226,42 @@ function entry(text, onClick) {
     li.textContent = text;
     li.onclick = onClick;
     return li;
+}
+
+/* ---------- Выбор папки ---------- */
+
+const picker = {path: '', onPick: null};
+
+/** Тот же обход дисков, что и на вкладке настройки, но панелью и с ответом наружу. */
+async function openPicker(startPath, onPick) {
+    picker.onPick = onPick;
+    $('#picker-panel').classList.remove('hidden');
+    try {
+        await pickerBrowse(startPath, true);
+    } catch (error) {
+        await pickerBrowse('');                          // папки уже нет — начнём с дисков
+    }
+}
+
+async function pickerBrowse(path, quiet) {
+    const listing = await api('browse', {path: path || ''}, quiet);
+    picker.path = listing.path;
+    $('#picker-path').textContent = listing.path || t('picker.roots');
+    $('#picker-count').textContent = listing.path ? `${t('picker.images')}: ${listing.images}` : '';
+    $('#picker-choose').disabled = !listing.path;
+
+    const list = $('#picker-list');
+    list.innerHTML = '';
+    if (listing.path) {
+        list.append(entry('..', () => pickerBrowse(listing.parent)));
+    }
+    listing.dirs.forEach(dir => list.append(entry(dir.name, () => pickerBrowse(dir.path))));
+}
+
+/** Имя набора по имени папки: в именах портретов игра понимает только латиницу и подчёркивание. */
+function suggestSetName(path) {
+    const folder = path.split(/[\\/]/).filter(Boolean).pop() || '';
+    return folder.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
 /* ---------- Coverage ---------- */
@@ -375,6 +444,30 @@ $('#refresh-audit').onclick = refreshAudit;
 $('#fix-overrides').onclick = planFix;
 $('#import-plan').onclick = planImport;
 $('#plan-apply').onclick = applyPlan;
+
+$('#show-workshop').checked = state.showWorkshop;
+$('#show-workshop').onchange = event => {
+    state.showWorkshop = event.target.checked;
+    localStorage.setItem('sps-workshop', state.showWorkshop ? '1' : '');
+    if (state.found) {
+        renderMods();
+    }
+};
+
+$('#import-from').value = localStorage.getItem('sps-import-from') || '';
+$('#import-browse').onclick = () => openPicker($('#import-from').value.trim(), path => {
+    $('#import-from').value = path;
+    localStorage.setItem('sps-import-from', path);
+    if (!$('#import-name').value.trim()) {
+        $('#import-name').value = suggestSetName(path);
+    }
+});
+$('#picker-choose').onclick = () => {
+    $('#picker-panel').classList.add('hidden');
+    if (picker.onPick) {
+        picker.onPick(picker.path);
+    }
+};
 $('#scan-duplicates').onclick = async () => {
     toast(t('dup.scanning'));
     const data = await api('duplicates');

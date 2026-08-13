@@ -101,9 +101,18 @@ public class Api {
                     .field("version", GameLocator.readGameVersion(game))
                     .end());
         }
-        List<String> mods = new ArrayList<>();
-        for (ModEntry mod : GameLocator.findMods()) {
-            mods.add(Json.object()
+        return Response.json(Json.object()
+                .raw("games", Json.array(games))
+                .raw("mods", Json.array(describe(GameLocator.findLocalMods())))
+                .raw("workshopMods", Json.array(describe(GameLocator.findWorkshopMods())))
+                .field("localModsDir", GameLocator.localModsDir().toString())
+                .end());
+    }
+
+    private static List<String> describe(List<ModEntry> mods) {
+        List<String> described = new ArrayList<>();
+        for (ModEntry mod : mods) {
+            described.add(Json.object()
                     .field("path", mod.dir().toString())
                     .field("name", mod.name())
                     .field("version", mod.version())
@@ -111,11 +120,7 @@ public class Api {
                     .field("workshop", mod.isWorkshop())
                     .end());
         }
-        return Response.json(Json.object()
-                .raw("games", Json.array(games))
-                .raw("mods", Json.array(mods))
-                .field("localModsDir", GameLocator.localModsDir().toString())
-                .end());
+        return described;
     }
 
     /** Файловый навигатор: браузер не отдаёт странице пути, поэтому по дискам ходим сами. */
@@ -131,6 +136,7 @@ public class Api {
             return Response.json(Json.object()
                     .field("path", "")
                     .field("parent", null)
+                    .field("images", 0)
                     .raw("dirs", Json.array(entries))
                     .end());
         }
@@ -139,11 +145,16 @@ public class Api {
         if (!Files.isDirectory(dir)) {
             return Response.error("не папка: " + dir);
         }
+        int images = 0;                                   // подсказка для выбора папки под импорт
         try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
             List<Path> dirs = new ArrayList<>();
             for (Path child : stream) {
-                if (Files.isDirectory(child) && !child.getFileName().toString().startsWith(".")) {
-                    dirs.add(child);
+                if (Files.isDirectory(child)) {
+                    if (!child.getFileName().toString().startsWith(".")) {
+                        dirs.add(child);
+                    }
+                } else if (Images.isImage(child)) {
+                    images++;
                 }
             }
             dirs.sort(Comparator.comparing(p -> p.getFileName().toString().toLowerCase()));
@@ -161,6 +172,7 @@ public class Api {
         return Response.json(Json.object()
                 .field("path", dir.toString())
                 .field("parent", parent == null ? "" : parent.toString())
+                .field("images", images)
                 .raw("dirs", Json.array(entries))
                 .end());
     }

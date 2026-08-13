@@ -29,6 +29,10 @@
         <div id="games" class="cards"></div>
         <h2 data-i18n="setup.mod">Mod</h2>
         <div id="mods" class="cards"></div>
+        <label class="inline">
+            <input type="checkbox" id="show-workshop">
+            <span data-i18n="setup.workshop">Also show Workshop mods</span>
+        </label>
         <h2 data-i18n="setup.manual">Pick a folder manually</h2>
         <div id="browser" class="browser"></div>
     </section>
@@ -64,7 +68,10 @@
         <p class="hint" data-i18n="import.hint">Turn a folder of images into a portrait set that
             takes over a vanilla slot.</p>
         <label data-i18n="import.folder">Folder with images</label>
-        <input id="import-from" placeholder="D:\art\my-portraits">
+        <div class="row">
+            <input id="import-from" placeholder="D:\art\my-portraits">
+            <button id="import-browse" data-i18n="action.browse">Browse…</button>
+        </div>
         <label data-i18n="import.name">Set name</label>
         <input id="import-name" placeholder="mam_neko">
         <label data-i18n="import.slot">Vanilla slot to take over</label>
@@ -80,6 +87,23 @@
         <button class="close" data-close="slot-panel">✕</button>
     </div>
     <div id="slot-body" class="grid"></div>
+</div>
+
+<div id="picker-panel" class="panel hidden">
+    <div class="panel-head">
+        <h2 data-i18n="picker.title">Pick a folder</h2>
+        <button class="close" data-close="picker-panel">✕</button>
+    </div>
+    <div id="picker-body">
+        <div class="browser">
+            <div class="path" id="picker-path"></div>
+            <ul id="picker-list"></ul>
+        </div>
+    </div>
+    <div class="panel-foot">
+        <button id="picker-choose" class="primary" data-i18n="picker.choose">Use this folder</button>
+        <span id="picker-count" class="note"></span>
+    </div>
 </div>
 
 <div id="plan-panel" class="panel hidden">

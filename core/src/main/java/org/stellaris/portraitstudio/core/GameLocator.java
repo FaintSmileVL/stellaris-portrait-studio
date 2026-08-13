@@ -50,15 +50,24 @@ public class GameLocator {
         }
     }
 
-    /** Моды из мастерской и локальной папки Paradox — только те, где есть портреты. */
-    public static List<ModEntry> findMods() {
+    /**
+     * Моды из локальной папки Paradox — только те, где есть портреты. Это единственные моды,
+     * которые имеет смысл править: подписка из мастерской живёт в папке, которую перезаписывает Steam.
+     */
+    public static List<ModEntry> findLocalMods() {
+        List<ModEntry> mods = new ArrayList<>();
+        collectMods(localModsDir(), false, mods);
+        return mods;
+    }
+
+    /** Моды мастерской с портретами — годятся как образец или как соседний мод, но не для правки. */
+    public static List<ModEntry> findWorkshopMods() {
         List<ModEntry> mods = new ArrayList<>();
         for (Path library : steamLibraries()) {
             Path workshop = library.resolve("steamapps").resolve("workshop")
                     .resolve("content").resolve(STELLARIS_APP_ID);
             collectMods(workshop, true, mods);
         }
-        collectMods(localModsDir(), false, mods);
         return mods;
     }
 

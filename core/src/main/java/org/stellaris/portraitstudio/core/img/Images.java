@@ -5,9 +5,14 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Работа с картинками портретов. Только PNG: DDS игра для 2D-портретов не требует, а надёжного
@@ -16,6 +21,31 @@ import java.security.MessageDigest;
 public class Images {
     /** Высота портрета в пикселях, к которой приводятся картинки. */
     public static final int PORTRAIT_HEIGHT = 380;
+
+    /** Что ImageIO читает без сторонних плагинов — из этого и собирается набор портретов. */
+    public static final List<String> SUPPORTED_INPUT = List.of(".png", ".jpg", ".jpeg", ".bmp", ".gif");
+
+    public static boolean isImage(Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        return SUPPORTED_INPUT.stream().anyMatch(name::endsWith);
+    }
+
+    /** Картинки из папки по алфавиту: порядок задаёт нумерацию портретов в наборе. */
+    public static List<Path> listImages(Path dir) throws IOException {
+        List<Path> images = new ArrayList<>();
+        if (!Files.isDirectory(dir)) {
+            return images;
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            for (Path path : stream) {
+                if (Files.isRegularFile(path) && isImage(path)) {
+                    images.add(path);
+                }
+            }
+        }
+        images.sort(Comparator.comparing(path -> path.getFileName().toString()));
+        return images;
+    }
 
     public static BufferedImage read(Path file) throws IOException {
         BufferedImage image = ImageIO.read(file.toFile());

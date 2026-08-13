@@ -139,6 +139,13 @@ input {
 label { display: block; color: var(--muted); margin-bottom: 4px; }
 .hint { color: var(--muted); max-width: 620px; }
 
+/* Поле с кнопкой «Обзор» рядом. */
+.row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 12px; }
+.row input { margin-bottom: 0; }
+
+label.inline { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; cursor: pointer; }
+label.inline input { display: inline-block; width: auto; margin: 0; }
+
 .panel {
     position: fixed;
     top: 0; right: 0; bottom: 0;
@@ -156,7 +163,10 @@ label { display: block; color: var(--muted); margin-bottom: 4px; }
 .panel-foot { padding: 14px 18px; border-top: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
 .close { background: none; border: none; color: var(--muted); font-size: 16px; }
 
-#slot-body, #plan-body { overflow: auto; padding: 16px 18px; flex: 1; }
+#slot-body, #plan-body, #picker-body { overflow: auto; padding: 16px 18px; flex: 1; }
+
+/* В панели место есть — списку папок незачем помещаться в 260 px, как на вкладке настройки. */
+#picker-body .browser ul { max-height: none; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 .grid figure { margin: 0; text-align: center; }
