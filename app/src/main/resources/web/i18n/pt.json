@@ -55,6 +55,7 @@
     "picker.roots": "Unidades",
     "picker.title": "Escolher pasta",
     "plan.applied": "Feito. Ficheiros escritos: ",
+    "plan.appliedRemoved": ", removidos: ",
     "plan.backup": "Cópia: ",
     "plan.deleted": "remover",
     "plan.everyFile": "Cada ficheiro, um a um",

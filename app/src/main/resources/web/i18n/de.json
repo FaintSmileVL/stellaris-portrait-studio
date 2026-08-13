@@ -55,6 +55,7 @@
     "picker.roots": "Laufwerke",
     "picker.title": "Ordner wählen",
     "plan.applied": "Fertig. Geschriebene Dateien: ",
+    "plan.appliedRemoved": ", entfernt: ",
     "plan.backup": "Sicherung: ",
     "plan.deleted": "entfernen",
     "plan.everyFile": "Jede Datei einzeln",

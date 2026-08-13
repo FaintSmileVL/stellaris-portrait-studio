@@ -55,6 +55,7 @@
     "picker.roots": "드라이브",
     "picker.title": "폴더 선택",
     "plan.applied": "완료. 기록한 파일: ",
+    "plan.appliedRemoved": ", 삭제: ",
     "plan.backup": "백업: ",
     "plan.deleted": "삭제",
     "plan.everyFile": "파일을 하나씩 모두",

@@ -99,6 +99,10 @@ button {
 
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #0d1117; font-weight: 600; }
+
+/* Недоступная кнопка должна выглядеть недоступной, иначе она читается как сломанная. */
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:disabled:hover { border-color: var(--line); }
 button.small { padding: 3px 8px; font-size: 12px; }
 
 table { width: 100%; border-collapse: collapse; }

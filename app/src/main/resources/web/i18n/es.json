@@ -55,6 +55,7 @@
     "picker.roots": "Unidades",
     "picker.title": "Elegir carpeta",
     "plan.applied": "Hecho. Archivos escritos: ",
+    "plan.appliedRemoved": ", eliminados: ",
     "plan.backup": "Copia de seguridad: ",
     "plan.deleted": "eliminar",
     "plan.everyFile": "Cada archivo, uno a uno",

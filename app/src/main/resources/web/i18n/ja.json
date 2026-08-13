@@ -55,6 +55,7 @@
     "picker.roots": "ドライブ",
     "picker.title": "フォルダーを選ぶ",
     "plan.applied": "完了。書き込んだファイル: ",
+    "plan.appliedRemoved": "、削除: ",
     "plan.backup": "バックアップ: ",
     "plan.deleted": "削除",
     "plan.everyFile": "ファイルを一つずつ",

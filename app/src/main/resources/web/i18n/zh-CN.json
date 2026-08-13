@@ -55,6 +55,7 @@
     "picker.roots": "磁盘",
     "picker.title": "选择文件夹",
     "plan.applied": "完成。已写入文件：",
+    "plan.appliedRemoved": "，已删除：",
     "plan.backup": "备份：",
     "plan.deleted": "删除",
     "plan.everyFile": "逐个列出全部文件",

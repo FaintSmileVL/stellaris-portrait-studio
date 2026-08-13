@@ -55,6 +55,7 @@
     "picker.roots": "Диски",
     "picker.title": "Выбор папки",
     "plan.applied": "Готово. Файлов записано: ",
+    "plan.appliedRemoved": ", удалено: ",
     "plan.backup": "Бэкап: ",
     "plan.deleted": "удалить",
     "plan.everyFile": "Все файлы по одному",

@@ -55,6 +55,7 @@
     "picker.roots": "Drives",
     "picker.title": "Pick a folder",
     "plan.applied": "Applied. Files written: ",
+    "plan.appliedRemoved": ", removed: ",
     "plan.backup": "Backup: ",
     "plan.deleted": "removed",
     "plan.everyFile": "Every file, one by one",

@@ -890,12 +890,14 @@ async function applyPlan() {
         return;
     }
     const result = await api('apply', {id: state.planId});
-    $('#plan-status').textContent = t('plan.applied') + result.written
-        + (result.backup ? ' · ' + t('plan.backup') + result.backup : '');
     state.planId = null;
-    $('#plan-apply').disabled = true;
     // мод изменился: прежние копии уже удалены, и отмеченные пути ведут в никуда
     state.pickedDupes = [];
+    // Панель закрываем: её список описывает то, что уже сделано, а кнопка «Применить» осталась бы
+    // серой посреди окна. Что получилось — говорим сообщением, вернуться можно через откат.
+    $('#plan-apply').disabled = true;
+    $('#plan-panel').classList.add('hidden');
+    toast(t('plan.applied') + result.written + t('plan.appliedRemoved') + result.deleted);
     await refreshAudit();
 }
 

@@ -55,6 +55,7 @@
     "picker.roots": "Disques",
     "picker.title": "Choisir un dossier",
     "plan.applied": "Terminé. Fichiers écrits : ",
+    "plan.appliedRemoved": ", supprimés : ",
     "plan.backup": "Sauvegarde : ",
     "plan.deleted": "supprimer",
     "plan.everyFile": "Chaque fichier, un par un",
