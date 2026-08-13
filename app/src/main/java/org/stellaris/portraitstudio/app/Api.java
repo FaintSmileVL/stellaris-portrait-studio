@@ -87,6 +87,10 @@ public class Api {
                 return planImport(query.get("from"), query.get("name"), query.get("slot"));
             case "apply":
                 return apply(query.get("id"));
+            case "backups":
+                return backups();
+            case "restore":
+                return restore(query.get("stamp"));
             case "thumb":
                 return thumb(query.get("path"), query.get("size"));
             default:
@@ -473,6 +477,40 @@ public class Api {
                 .field("deleted", result.deleted)
                 .field("backup", result.backup == null ? null : result.backup.toString())
                 .end());
+    }
+
+    /** Точки отката выбранного мода: каждая правка складывает прежние версии и список сделанного. */
+    private Response backups() throws IOException {
+        if (!session.ready()) {
+            return Response.error("сначала выберите игру и мод");
+        }
+        List<String> points = new ArrayList<>();
+        for (Applier.Point point : new Applier(session.modDir()).backups()) {
+            points.add(Json.object()
+                    .field("stamp", point.stamp)
+                    .field("title", point.title)
+                    .field("files", point.files)
+                    .strings("entries", Applier.entries(point))
+                    .end());
+        }
+        return Response.json(Json.object().raw("backups", Json.array(points)).end());
+    }
+
+    private Response restore(String stamp) throws IOException {
+        if (!session.ready()) {
+            return Response.error("сначала выберите игру и мод");
+        }
+        Applier applier = new Applier(session.modDir());
+        for (Applier.Point point : applier.backups()) {
+            if (point.stamp.equals(stamp)) {
+                Applier.Result result = applier.restore(point.dir);
+                return Response.json(Json.object()
+                        .field("restored", result.written)
+                        .field("removed", result.deleted)
+                        .end());
+            }
+        }
+        return Response.error("нет такой точки отката: " + stamp);
     }
 
     /** Миниатюра портрета. Отдаём только то, что лежит внутри выбранных игры и мода. */

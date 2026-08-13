@@ -11,11 +11,12 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Единственное место, которое пишет на диск, — и единственная защита чужого мода от нас. */
@@ -31,7 +32,9 @@ class ApplierTest {
 
         assertEquals("portraits = {}", Files.readString(target));
         assertEquals(1, result.written);
-        assertNull(result.backup);                       // ничего не перезаписано — и бэкапа нет
+        // прежних версий тут нет, но точка отката всё равно нужна: файл создали мы
+        assertTrue(Files.readString(result.backup.resolve(Applier.MANIFEST))
+                .contains("NEW gfx/portraits/portraits/zz_sps_new.txt"));
     }
 
     @Test
@@ -100,6 +103,58 @@ class ApplierTest {
         assertTrue(Files.isRegularFile(result.backup.resolve("a.txt")));
         assertTrue(Files.isRegularFile(result.backup.resolve("b.txt")));
         assertEquals(Applier.BACKUP_DIR, result.backup.getParent().getFileName().toString());
+    }
+
+    @Test
+    void restoreRemovesWhatWeCreated() throws IOException {
+        Path target = mod.resolve("gfx/portraits/portraits/zz_sps_new.txt");
+        Applier.Result applied = apply(Change.text(target, "portraits = {}"));
+
+        Applier.Result restored = new Applier(mod).restore(applied.backup);
+
+        assertFalse(Files.exists(target));
+        assertEquals(1, restored.deleted);
+    }
+
+    @Test
+    void restoreBringsBackOverwrittenAndDeletedFiles() throws IOException {
+        Path overwritten = mod.resolve("gfx/portraits/portraits/90_anime.txt");
+        Path removed = mod.resolve("gfx/portraits/portraits/80_old.txt");
+        Files.createDirectories(overwritten.getParent());
+        Files.writeString(overwritten, "прежние правила");
+        Files.writeString(removed, "старый файл");
+
+        Applier.Result applied = new Applier(mod).apply(new ChangeSet("правка")
+                .add(Change.text(overwritten, "новые правила"))
+                .add(Change.delete(removed)));
+        new Applier(mod).restore(applied.backup);
+
+        assertEquals("прежние правила", Files.readString(overwritten));
+        assertEquals("старый файл", Files.readString(removed));
+    }
+
+    @Test
+    void listsBackupsNewestFirstWithTheirTitles() throws IOException {
+        new Applier(mod).apply(new ChangeSet("первая правка").add(Change.text(mod.resolve("a.txt"), "1")));
+        Path second = mod.resolve(Applier.BACKUP_DIR).resolve("29990101-000000");
+        Files.createDirectories(second);
+        Files.writeString(second.resolve(Applier.MANIFEST), "# вторая правка\nNEW b.txt\n");
+
+        List<Applier.Point> points = new Applier(mod).backups();
+
+        assertEquals(2, points.size());
+        assertEquals("вторая правка", points.get(0).title);
+        assertEquals(1, points.get(0).files);
+        assertEquals("первая правка", points.get(1).title);
+    }
+
+    @Test
+    void refusesFolderThatIsNotARestorePoint() throws IOException {
+        Path stray = mod.resolve(Applier.BACKUP_DIR).resolve("случайная-папка");
+        Files.createDirectories(stray);
+
+        assertThrows(IOException.class, () -> new Applier(mod).restore(stray));
+        assertTrue(new Applier(mod).backups().isEmpty());
     }
 
     private Applier.Result apply(Change change) throws IOException {

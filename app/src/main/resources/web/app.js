@@ -17,8 +17,16 @@ const I18N = {
         'action.refresh': 'Refresh', 'action.duplicates': 'Scan for duplicate images',
         'action.fixOverrides': 'Fix vanilla overrides', 'action.preview': 'Preview',
         'action.apply': 'Apply', 'action.fill': 'Distribute', 'action.browse': 'Browse…',
+        'action.backups': 'Undo a change', 'action.restore': 'Restore',
         'picker.title': 'Pick a folder', 'picker.choose': 'Use this folder',
         'picker.images': 'Images here', 'picker.roots': 'Drives',
+        'backup.title': 'Undo a change',
+        'backup.none': 'Nothing has been applied to this mod yet.',
+        'backup.files': 'files',
+        'backup.confirm': 'Undo this change? Files created by the tool are removed, the previous'
+            + ' versions come back.',
+        'backup.done': 'Restored: ',
+        'backup.removed': ', removed: ',
         'import.hint': 'Turn a folder of images into a portrait set that takes over a vanilla slot.',
         'import.folder': 'Folder with images', 'import.name': 'Set name', 'import.slot': 'Vanilla slot to take over',
         'sel.none': 'Nothing selected', 'sel.game': 'Game', 'sel.mod': 'Mod',
@@ -55,8 +63,16 @@ const I18N = {
         'action.refresh': 'Обновить', 'action.duplicates': 'Искать дубликаты картинок',
         'action.fixOverrides': 'Починить ванильные подмены', 'action.preview': 'Предпросмотр',
         'action.apply': 'Применить', 'action.fill': 'Раздать', 'action.browse': 'Обзор…',
+        'action.backups': 'Откатить правку', 'action.restore': 'Вернуть',
         'picker.title': 'Выбор папки', 'picker.choose': 'Выбрать эту папку',
         'picker.images': 'Картинок здесь', 'picker.roots': 'Диски',
+        'backup.title': 'Откат правки',
+        'backup.none': 'К этому моду ещё ничего не применяли.',
+        'backup.files': 'файлов',
+        'backup.confirm': 'Откатить эту правку? Созданные утилитой файлы будут удалены, прежние'
+            + ' версии вернутся на место.',
+        'backup.done': 'Возвращено файлов: ',
+        'backup.removed': ', удалено созданных: ',
         'import.hint': 'Превратить папку с картинками в набор портретов, который перехватывает ванильный слот.',
         'import.folder': 'Папка с картинками', 'import.name': 'Имя набора', 'import.slot': 'Ванильный слот',
         'sel.none': 'Ничего не выбрано', 'sel.game': 'Игра', 'sel.mod': 'Мод',
@@ -484,6 +500,45 @@ async function applyPlan() {
     await refreshAudit();
 }
 
+/* ---------- Откат ---------- */
+
+async function showBackups() {
+    const data = await api('backups');
+    const body = $('#backup-body');
+    body.innerHTML = '';
+    $('#backup-panel').classList.remove('hidden');
+    if (!data.backups.length) {
+        body.innerHTML = `<p class="hint">${t('backup.none')}</p>`;
+        return;
+    }
+    data.backups.forEach(point => {
+        const block = document.createElement('div');
+        block.className = 'backup';
+        block.innerHTML = `<div class="head">
+                <b></b><span class="stamp"></span></div>
+            <div class="items"></div>`;
+        block.querySelector('b').textContent = point.title;
+        block.querySelector('.stamp').textContent = `${point.stamp} · ${point.files} ${t('backup.files')}`;
+        block.querySelector('.items').textContent = point.entries.join('\n');
+        const button = document.createElement('button');
+        button.className = 'small';
+        button.textContent = t('action.restore');
+        button.onclick = () => restore(point.stamp);
+        block.querySelector('.head').append(button);
+        body.append(block);
+    });
+}
+
+async function restore(stamp) {
+    if (!confirm(t('backup.confirm'))) {
+        return;
+    }
+    const result = await api('restore', {stamp: stamp});
+    toast(t('backup.done') + result.restored + t('backup.removed') + result.removed);
+    await showBackups();
+    await refreshAudit();
+}
+
 async function loadSlotList() {
     const data = await api('sets');
     const list = $('#slot-list');
@@ -515,6 +570,7 @@ $('#lang').onchange = event => {
     applyLanguage();
 };
 $('#refresh-audit').onclick = refreshAudit;
+$('#show-backups').onclick = showBackups;
 $('#fix-overrides').onclick = planFix;
 $('#import-plan').onclick = planImport;
 $('#plan-apply').onclick = applyPlan;

@@ -167,7 +167,13 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
 .panel-foot { padding: 14px 18px; border-top: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
 .close { background: none; border: none; color: var(--muted); font-size: 16px; }
 
-#slot-body, #plan-body, #picker-body { overflow: auto; padding: 16px 18px; flex: 1; }
+#slot-body, #plan-body, #picker-body, #backup-body { overflow: auto; padding: 16px 18px; flex: 1; }
+
+.backup { border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; margin-bottom: 10px; }
+.backup .head { display: flex; align-items: center; gap: 10px; }
+.backup .head b { flex: 1; font-weight: 600; }
+.backup .stamp { color: var(--muted); font-size: 12px; }
+.backup .items { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); margin-top: 6px; }
 
 /* В панели место есть — списку папок незачем помещаться в 260 px, как на вкладке настройки. */
 #picker-body .browser ul { max-height: none; }

@@ -45,6 +45,7 @@
         <div class="toolbar">
             <span id="coverage-total" class="total"></span>
             <button id="refresh-audit" data-i18n="action.refresh">Refresh</button>
+            <button id="show-backups" data-i18n="action.backups">Undo a change</button>
         </div>
         <table id="coverage-table">
             <thead>
@@ -91,6 +92,14 @@
         <button class="close" data-close="slot-panel">✕</button>
     </div>
     <div id="slot-body" class="grid"></div>
+</div>
+
+<div id="backup-panel" class="panel hidden">
+    <div class="panel-head">
+        <h2 data-i18n="backup.title">Undo a change</h2>
+        <button class="close" data-close="backup-panel">✕</button>
+    </div>
+    <div id="backup-body"></div>
 </div>
 
 <div id="picker-panel" class="panel hidden">

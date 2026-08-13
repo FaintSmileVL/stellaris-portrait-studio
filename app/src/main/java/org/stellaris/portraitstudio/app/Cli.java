@@ -35,6 +35,7 @@ public class Cli {
             "  fill --mod DIR --set NAME [--slots a,b] [--apply]",
             "  fix --mod DIR [--apply]              подмена ванильных портретов-моделей",
             "  import --mod DIR --from DIR --name NAME --slot SLOT [--apply]",
+            "  restore --mod DIR [--stamp NAME] [--apply]   вернуть мод к состоянию до правки",
             "",
             "  --game DIR   папка игры (по умолчанию находится сама)",
             "  --apply      записать изменения, сделав бэкап в .sps-backup");
@@ -47,17 +48,23 @@ public class Cli {
             return 0;
         }
 
-        Path gameDir = resolveGame(options.get("game"));
-        if (gameDir == null) {
-            System.err.println("Не найдена папка игры. Укажите её через --game");
-            return 2;
-        }
         Path modDir = options.containsKey("mod") ? Paths.get(options.get("mod")) : null;
         if (modDir == null) {
             System.err.println("Укажите мод через --mod");
             return 2;
         }
         boolean apply = options.containsKey("apply");
+
+        // откат живёт внутри мода и об игре ничего не знает — искать её здесь незачем
+        if (command.equals("restore")) {
+            return restore(modDir, options.get("stamp"), apply);
+        }
+
+        Path gameDir = resolveGame(options.get("game"));
+        if (gameDir == null) {
+            System.err.println("Не найдена папка игры. Укажите её через --game");
+            return 2;
+        }
 
         switch (command) {
             case "audit":
@@ -116,6 +123,52 @@ public class Cli {
         for (Issue issue : issues) {
             System.out.println("   " + issue.subject() + " == " + issue.detail());
         }
+        return 0;
+    }
+
+    /**
+     * Без --stamp показывает точки отката, с ним — что вернётся, и только с --apply возвращает.
+     * Порядок тот же, что у остальных команд: сначала посмотреть, потом писать.
+     */
+    private int restore(Path modDir, String stamp, boolean apply) throws IOException {
+        Applier applier = new Applier(modDir);
+        List<Applier.Point> points = applier.backups();
+        if (points.isEmpty()) {
+            System.out.println("Точек отката нет: " + modDir.resolve(Applier.BACKUP_DIR));
+            return 0;
+        }
+        if (stamp == null) {
+            System.out.println("Точки отката, свежие сверху:");
+            for (Applier.Point point : points) {
+                System.out.printf("   %s  %-40s файлов: %d%n", point.stamp, point.title, point.files);
+            }
+            System.out.println("\nПовторите с --stamp ИМЯ, чтобы посмотреть её, и с --apply, чтобы вернуть.");
+            return 0;
+        }
+
+        Applier.Point chosen = null;
+        for (Applier.Point point : points) {
+            if (point.stamp.equals(stamp)) {
+                chosen = point;
+                break;
+            }
+        }
+        if (chosen == null) {
+            System.err.println("Нет такой точки отката: " + stamp);
+            return 2;
+        }
+
+        System.out.println(chosen.stamp + "  " + chosen.title);
+        for (String entry : Applier.entries(chosen)) {
+            System.out.println("   " + entry);
+        }
+        if (!apply) {
+            System.out.println("\nЭто предпросмотр. Повторите с --apply, чтобы вернуть мод к этому состоянию.");
+            return 0;
+        }
+        Applier.Result result = applier.restore(chosen.dir);
+        System.out.println("\nВозвращено файлов: " + result.written
+                + ", удалено созданных: " + result.deleted);
         return 0;
     }
 
