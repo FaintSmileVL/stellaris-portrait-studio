@@ -462,11 +462,13 @@ function renderIssues(issues) {
             const all = group.map(issue => issue.subject);
             const toggle = document.createElement('button');
             toggle.className = 'small';
-            const allPicked = all.every(path => state.pickedDupes.includes(path));
-            toggle.textContent = t(allPicked ? 'action.pickNone' : 'action.pickAll');
+            toggle.id = 'toggle-dupes';
             toggle.onclick = () => {
-                state.pickedDupes = allPicked ? [] : all;
-                renderIssues(state.shownIssues);
+                state.pickedDupes = toggle.dataset.allPicked ? [] : all;
+                // отмечаем прямо в разметке, чтобы не перерисовывать раскрытый список
+                items.querySelectorAll('input[type=checkbox]').forEach((box, at) =>
+                    box.checked = state.pickedDupes.includes(all[at]));
+                refreshDupeButtons();
             };
             const renumber = document.createElement('label');
             renumber.className = 'inline';
@@ -484,11 +486,11 @@ function renderIssues(issues) {
 
             const fix = document.createElement('button');
             fix.className = 'small primary';
-            fix.textContent = `${t('action.fixPicked')} (${state.pickedDupes.length})`;
+            fix.id = 'fix-dupes';
             fix.title = t('tip.fixThis');
-            fix.disabled = !state.pickedDupes.length;
             fix.onclick = () => planDuplicates(state.pickedDupes);
             heading.append(renumber, toggle, fix);
+            queueMicrotask(refreshDupeButtons);          // счёт проставим, когда блок уже в разметке
         } else if (FIXES[type]) {
             const fix = document.createElement('button');
             fix.className = 'small primary';
@@ -589,12 +591,28 @@ function duplicateSide(path, name, label, css) {
     return side;
 }
 
+/** Галочка меняет только счёт на кнопках: перерисовка блока захлопывала бы раскрытый список. */
 function pickDupe(path, picked) {
     state.pickedDupes = state.pickedDupes.filter(known => known !== path);
     if (picked) {
         state.pickedDupes.push(path);
     }
-    renderIssues(state.shownIssues);
+    refreshDupeButtons();
+}
+
+function refreshDupeButtons() {
+    const fix = $('#fix-dupes');
+    const toggle = $('#toggle-dupes');
+    if (!fix || !toggle) {
+        return;
+    }
+    const all = (state.shownIssues || []).filter(issue => issue.type === 'DUPLICATE_IMAGE')
+        .map(issue => issue.subject);
+    const allPicked = all.length > 0 && all.every(path => state.pickedDupes.includes(path));
+    fix.textContent = `${t('action.fixPicked')} (${state.pickedDupes.length})`;
+    fix.disabled = !state.pickedDupes.length;
+    toggle.textContent = t(allPicked ? 'action.pickNone' : 'action.pickAll');
+    toggle.dataset.allPicked = allPicked ? '1' : '';
 }
 
 function smallThumb(path) {
@@ -833,30 +851,33 @@ function showPlan(plan) {
     });
 
     const rest = plan.changes.filter(change => change.kind !== 'WRITE_TEXT');
-    if (!rest.length) {
-        return;
-    }
-    const byFolder = {};
-    rest.forEach(change => {
-        const folder = change.target.replace(/[\\/][^\\/]*$/, '');
-        const counts = byFolder[folder] = byFolder[folder] || {written: 0, deleted: 0};
-        counts[change.kind === 'DELETE' ? 'deleted' : 'written']++;
-    });
-    Object.keys(byFolder).sort().forEach(folder => {
-        const line = document.createElement('div');
-        line.className = 'change';
-        const counts = byFolder[folder];
-        line.innerHTML = `<span class="new">${counts.written}</span> ${t('plan.written')}`
-            + ` · <span class="over">${counts.deleted}</span> ${t('plan.deleted')} — ${folder}`;
-        body.append(line);
-    });
+    if (rest.length) {
+        const byFolder = {};
+        rest.forEach(change => {
+            const folder = change.target.replace(/[\\/][^\\/]*$/, '');
+            const counts = byFolder[folder] = byFolder[folder] || {written: 0, deleted: 0};
+            counts[change.kind === 'DELETE' ? 'deleted' : 'written']++;
+        });
+        Object.keys(byFolder).sort().forEach(folder => {
+            const line = document.createElement('div');
+            line.className = 'change';
+            const counts = byFolder[folder];
+            line.innerHTML = `<span class="new">${counts.written}</span> ${t('plan.written')}`
+                + ` · <span class="over">${counts.deleted}</span> ${t('plan.deleted')} — ${folder}`;
+            body.append(line);
+        });
 
-    const folded = document.createElement('details');
-    const summary = document.createElement('summary');
-    summary.textContent = `${t('plan.everyFile')} (${rest.length})`;
-    folded.append(summary);
-    rest.forEach(change => folded.append(changeLine(change)));
-    body.append(folded);
+        const folded = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = `${t('plan.everyFile')} (${rest.length})`;
+        folded.append(summary);
+        rest.forEach(change => folded.append(changeLine(change)));
+        body.append(folded);
+    }
+
+    $('#plan-status').textContent = '';
+    $('#plan-apply').disabled = !plan.id;
+    $('#plan-panel').classList.remove('hidden');
 }
 
 function changeLine(change) {
@@ -864,9 +885,6 @@ function changeLine(change) {
     line.className = 'change';
     line.innerHTML = `<span class="${change.exists ? 'over' : 'new'}">${change.kind}</span> ${change.target}`;
     return line;
-    $('#plan-status').textContent = '';
-    $('#plan-apply').disabled = !plan.id;
-    $('#plan-panel').classList.remove('hidden');
 }
 
 async function applyPlan() {
