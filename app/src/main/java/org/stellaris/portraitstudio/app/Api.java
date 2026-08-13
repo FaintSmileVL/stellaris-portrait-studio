@@ -144,6 +144,7 @@ public class Api {
                 .raw("mods", Json.array(describe(GameLocator.findLocalMods())))
                 .raw("workshopMods", Json.array(describe(GameLocator.findWorkshopMods())))
                 .field("localModsDir", GameLocator.localModsDir().toString())
+                .field("appVersion", Version.current())
                 .end());
     }
 

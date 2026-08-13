@@ -180,6 +180,7 @@ function nameOfMod(path) {
 
 async function loadSetup() {
     state.found = await api('locate');
+    $('#app-version').textContent = state.found.appVersion;
     const games = $('#games');
     games.innerHTML = '';
     state.found.games.forEach(game =>

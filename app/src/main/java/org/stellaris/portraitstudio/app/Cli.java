@@ -40,13 +40,18 @@ public class Cli {
             "  restore --mod DIR [--stamp NAME] [--apply]   вернуть мод к состоянию до правки",
             "",
             "  --game DIR   папка игры (по умолчанию находится сама)",
-            "  --apply      записать изменения, сделав бэкап в .sps-backup");
+            "  --apply      записать изменения, сделав бэкап в .sps-backup",
+            "  --version    версия сборки");
 
     public int run(String[] args) throws IOException {
         Map<String, String> options = parse(args);
         String command = args[0];
         if (command.equals("--help") || command.equals("-h") || command.equals("help")) {
             System.out.println(USAGE);
+            return 0;
+        }
+        if (command.equals("--version") || command.equals("version")) {
+            System.out.println("Stellaris Portrait Studio " + Version.current());
             return 0;
         }
 

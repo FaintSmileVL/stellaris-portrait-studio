@@ -12,7 +12,10 @@ application {
 
 tasks.jar {
     manifest {
-        attributes("Main-Class" to "org.stellaris.portraitstudio.app.Main")
+        attributes(
+            "Main-Class" to "org.stellaris.portraitstudio.app.Main",
+            "Implementation-Version" to project.version
+        )
     }
 }
 
@@ -20,7 +23,11 @@ tasks.jar {
 val fatJar = tasks.register<Jar>("fatJar") {
     archiveClassifier.set("all")
     manifest {
-        attributes("Main-Class" to "org.stellaris.portraitstudio.app.Main")
+        attributes(
+            "Main-Class" to "org.stellaris.portraitstudio.app.Main",
+            // по нему приложение знает свою версию: в интерфейсе и в выводе --version
+            "Implementation-Version" to project.version
+        )
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     dependsOn(configurations.runtimeClasspath)       // иначе jar ядра ещё не собран
@@ -53,7 +60,7 @@ val appImage = tasks.register<Exec>("appImage") {
         distDir.get().asFile.mkdirs()
     }
 
-    commandLine(
+    val arguments = mutableListOf(
         "$javaHome/bin/jpackage",
         "--type", "app-image",
         "--name", "Stellaris Portrait Studio",
@@ -67,6 +74,21 @@ val appImage = tasks.register<Exec>("appImage") {
         // http-сервер и работа с изображениями: без них образ не запустится
         "--add-modules", "java.base,java.desktop,java.logging,jdk.httpserver"
     )
+    // каждая система принимает только свой формат иконки, и macOS-варианта у нас пока нет
+    val icon = file("icons/app." + when (osTag()) {
+        "windows" -> "ico"
+        "macos" -> "icns"
+        else -> "png"
+    })
+    if (icon.isFile) {
+        arguments += listOf("--icon", icon.absolutePath)
+    }
+    // приложение печатает адрес и живёт, пока открыто окно; без консоли его нечем ни прочитать,
+    // ни закрыть, а командный режим замолкает совсем
+    if (osTag() == "windows") {
+        arguments += "--win-console"
+    }
+    commandLine(arguments)
 }
 
 // имя distZip занято плагином application
