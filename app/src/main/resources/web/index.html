@@ -11,17 +11,17 @@
     <h1>Stellaris Portrait Studio</h1>
     <span id="app-version" class="version"></span>
     <div class="selection" id="selection"></div>
-    <select id="lang" title="Language">
+    <select id="lang" data-tip="tip.lang">
         <option value="en">English</option>
         <option value="ru">Русский</option>
     </select>
 </header>
 
 <nav id="tabs">
-    <button data-tab="setup" class="active" data-i18n="tab.setup">Setup</button>
-    <button data-tab="coverage" data-i18n="tab.coverage">Coverage</button>
-    <button data-tab="issues" data-i18n="tab.issues">Issues</button>
-    <button data-tab="import" data-i18n="tab.import">Import</button>
+    <button data-tab="setup" class="active" data-i18n="tab.setup" data-tip="tip.tab.setup">Setup</button>
+    <button data-tab="coverage" data-i18n="tab.coverage" data-tip="tip.tab.coverage">Coverage</button>
+    <button data-tab="issues" data-i18n="tab.issues" data-tip="tip.tab.issues">Issues</button>
+    <button data-tab="import" data-i18n="tab.import" data-tip="tip.tab.import">Import</button>
 </nav>
 
 <main>
@@ -30,7 +30,7 @@
         <div id="games" class="cards"></div>
         <h2 data-i18n="setup.mod">Mod</h2>
         <div id="mods" class="cards"></div>
-        <label class="inline">
+        <label class="inline" data-tip="tip.workshop">
             <input type="checkbox" id="show-workshop">
             <span data-i18n="setup.workshop">Also show Workshop mods</span>
         </label>
@@ -45,16 +45,16 @@
     <section id="coverage" class="tab">
         <div class="toolbar">
             <span id="coverage-total" class="total"></span>
-            <button id="refresh-audit" data-i18n="action.refresh">Refresh</button>
-            <button id="show-backups" data-i18n="action.backups">Undo a change</button>
+            <button id="refresh-audit" data-i18n="action.refresh" data-tip="tip.refresh">Refresh</button>
+            <button id="show-backups" data-i18n="action.backups" data-tip="tip.backups">Undo a change</button>
         </div>
         <table id="coverage-table">
             <thead>
             <tr>
                 <th data-i18n="col.set">Set</th>
                 <th data-i18n="col.class">Class</th>
-                <th data-i18n="col.covered">Covered</th>
-                <th data-i18n="col.missing">Uncovered slots</th>
+                <th data-i18n="col.covered" data-tip="tip.colCovered">Covered</th>
+                <th data-i18n="col.missing" data-tip="tip.colMissing">Uncovered slots</th>
                 <th></th>
             </tr>
             </thead>
@@ -64,10 +64,10 @@
 
     <section id="issues" class="tab">
         <div class="toolbar">
-            <button id="scan-duplicates" data-i18n="action.duplicates">Scan for duplicate images</button>
-            <button id="fix-overrides" class="primary" data-i18n="action.fixOverrides">Fix vanilla overrides</button>
+            <button id="scan-duplicates" data-i18n="action.duplicates" data-tip="tip.duplicates">Scan for duplicate images</button>
+            <button id="fix-overrides" class="primary" data-i18n="action.fixOverrides" data-tip="tip.fixOverrides">Fix vanilla overrides</button>
             <span id="scan-progress" class="note hidden"></span>
-            <button id="scan-cancel" class="small hidden" data-i18n="action.cancel">Cancel</button>
+            <button id="scan-cancel" class="small hidden" data-i18n="action.cancel" data-tip="tip.cancel">Cancel</button>
         </div>
         <div id="issue-list"></div>
     </section>
@@ -77,28 +77,28 @@
             takes over a vanilla slot.</p>
         <label data-i18n="import.folder">Folder with images</label>
         <div class="row">
-            <input id="import-from" placeholder="D:\art\my-portraits">
-            <button id="import-browse" data-i18n="action.browse">Browse…</button>
+            <input id="import-from" placeholder="D:\art\my-portraits" data-tip="tip.importFrom">
+            <button id="import-browse" data-i18n="action.browse" data-tip="tip.browse">Browse…</button>
         </div>
         <div id="import-count" class="hint"></div>
         <div id="import-preview" class="grid"></div>
         <label data-i18n="import.name">Set name</label>
-        <input id="import-name" placeholder="mam_neko">
+        <input id="import-name" placeholder="mam_neko" data-tip="tip.importName">
         <label data-i18n="import.slot">Vanilla slot to take over</label>
-        <input id="import-slot" list="slot-list" placeholder="mam9">
+        <input id="import-slot" list="slot-list" placeholder="mam9" data-tip="tip.importSlot">
         <datalist id="slot-list"></datalist>
-        <button id="import-plan" class="primary" data-i18n="action.preview">Preview</button>
+        <button id="import-plan" class="primary" data-i18n="action.preview" data-tip="tip.preview">Preview</button>
     </section>
 </main>
 
 <div id="slot-panel" class="panel hidden">
     <div class="panel-head">
         <h2 id="slot-title"></h2>
-        <button class="close" data-close="slot-panel">✕</button>
+        <button class="close" data-tip="tip.close" data-close="slot-panel">✕</button>
     </div>
     <div id="slot-body" class="grid"></div>
     <div class="panel-foot">
-        <button id="fill-selected" class="primary" data-i18n="action.fillSelected">Distribute into selected</button>
+        <button id="fill-selected" class="primary" data-i18n="action.fillSelected" data-tip="tip.fillSelected">Distribute into selected</button>
         <span id="slot-selection" class="note"></span>
     </div>
 </div>
@@ -106,7 +106,7 @@
 <div id="backup-panel" class="panel hidden">
     <div class="panel-head">
         <h2 data-i18n="backup.title">Undo a change</h2>
-        <button class="close" data-close="backup-panel">✕</button>
+        <button class="close" data-tip="tip.close" data-close="backup-panel">✕</button>
     </div>
     <div id="backup-body"></div>
 </div>
@@ -114,7 +114,7 @@
 <div id="picker-panel" class="panel hidden">
     <div class="panel-head">
         <h2 data-i18n="picker.title">Pick a folder</h2>
-        <button class="close" data-close="picker-panel">✕</button>
+        <button class="close" data-tip="tip.close" data-close="picker-panel">✕</button>
     </div>
     <div id="picker-body">
         <div class="browser">
@@ -123,7 +123,7 @@
         </div>
     </div>
     <div class="panel-foot">
-        <button id="picker-choose" class="primary" data-i18n="picker.choose">Use this folder</button>
+        <button id="picker-choose" class="primary" data-i18n="picker.choose" data-tip="tip.choose">Use this folder</button>
         <span id="picker-count" class="note"></span>
     </div>
 </div>
@@ -131,11 +131,11 @@
 <div id="plan-panel" class="panel hidden">
     <div class="panel-head">
         <h2 id="plan-title"></h2>
-        <button class="close" data-close="plan-panel">✕</button>
+        <button class="close" data-tip="tip.close" data-close="plan-panel">✕</button>
     </div>
     <div id="plan-body"></div>
     <div class="panel-foot">
-        <button id="plan-apply" class="primary" data-i18n="action.apply">Apply</button>
+        <button id="plan-apply" class="primary" data-i18n="action.apply" data-tip="tip.apply">Apply</button>
         <span id="plan-status"></span>
     </div>
 </div>

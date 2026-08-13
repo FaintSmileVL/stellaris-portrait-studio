@@ -30,6 +30,33 @@ const I18N = {
         'import.found': 'Images in this folder: ',
         'import.shownPart': ', showing the first ',
         'import.empty': 'No readable images here. Supported: png, jpg, bmp, gif.',
+        'tip.tab.setup': 'Pick the game, the mod, and the mods loaded alongside it',
+        'tip.tab.coverage': 'Which slot of every portrait set your mod covers',
+        'tip.tab.issues': 'What the game will silently ignore in your mod',
+        'tip.tab.import': 'Turn a folder of pictures into a portrait set',
+        'tip.lang': 'Interface language',
+        'tip.refresh': 'Read the game and the mod again and recount',
+        'tip.backups': 'Every applied change, and a way back from each',
+        'tip.duplicates': 'Hash every picture in the mod to find copies under different names.'
+            + ' Minutes on a big mod, can be stopped',
+        'tip.cancel': 'Stop reading pictures',
+        'tip.fixOverrides': 'Prepare overrides for vanilla portraits defined by a 3D model, which'
+            + ' a texturefile alone cannot replace',
+        'tip.preview': 'Show what would change without writing anything',
+        'tip.apply': 'Write the changes. Previous versions go to .sps-backup',
+        'tip.fill': 'Spread the mod folders over every slot of this set',
+        'tip.fillSelected': 'Spread the mod folders over the ticked slots only',
+        'tip.restore': 'Put the mod back to how it was before this change',
+        'tip.openSlots': 'Show the slots of this set with their portraits',
+        'tip.browse': 'Pick the folder by clicking through the drives',
+        'tip.choose': 'Use the folder shown above',
+        'tip.close': 'Close',
+        'tip.workshop': 'Workshop copies are overwritten by Steam on update, so they are not worth editing',
+        'tip.importFrom': 'Folder with the pictures to import',
+        'tip.importName': 'Name of the set: becomes the folder and the prefix of every portrait name',
+        'tip.importSlot': 'Vanilla slot this set takes over, for example mam9',
+        'tip.colCovered': 'Slots of the set that your mod replaces',
+        'tip.colMissing': 'Slots left showing vanilla portraits',
         'import.hint': 'Turn a folder of images into a portrait set that takes over a vanilla slot.',
         'import.folder': 'Folder with images', 'import.name': 'Set name', 'import.slot': 'Vanilla slot to take over',
         'sel.none': 'Nothing selected', 'sel.game': 'Game', 'sel.mod': 'Mod',
@@ -81,6 +108,33 @@ const I18N = {
         'import.found': 'Картинок в папке: ',
         'import.shownPart': ', показаны первые ',
         'import.empty': 'Читаемых картинок здесь нет. Понимаются png, jpg, bmp, gif.',
+        'tip.tab.setup': 'Выбор игры, мода и модов, которые грузятся вместе с ним',
+        'tip.tab.coverage': 'Какие слоты наборов портретов закрыты вашим модом',
+        'tip.tab.issues': 'То, что игра молча пропустит в вашем моде',
+        'tip.tab.import': 'Превратить папку с картинками в набор портретов',
+        'tip.lang': 'Язык интерфейса',
+        'tip.refresh': 'Перечитать игру и мод, пересчитать покрытие',
+        'tip.backups': 'Все применённые правки и возврат к состоянию до любой из них',
+        'tip.duplicates': 'Прочитать все картинки мода и найти копии под разными именами.'
+            + ' На большом моде это минуты, можно прервать',
+        'tip.cancel': 'Прервать чтение картинок',
+        'tip.fixOverrides': 'Подготовить подмену ванильных портретов, заданных 3D-моделью:'
+            + ' одного texturefile для них мало',
+        'tip.preview': 'Показать, что изменится, ничего не записывая',
+        'tip.apply': 'Записать изменения. Прежние версии уйдут в .sps-backup',
+        'tip.fill': 'Разложить папки мода по всем слотам этого набора',
+        'tip.fillSelected': 'Разложить папки мода только по отмеченным слотам',
+        'tip.restore': 'Вернуть мод к состоянию до этой правки',
+        'tip.openSlots': 'Показать слоты набора с портретами',
+        'tip.browse': 'Выбрать папку, пройдя по дискам',
+        'tip.choose': 'Взять папку, показанную выше',
+        'tip.close': 'Закрыть',
+        'tip.workshop': 'Копии из мастерской Steam перезаписывает при обновлении, править их бессмысленно',
+        'tip.importFrom': 'Папка с картинками, которые нужно импортировать',
+        'tip.importName': 'Имя набора: станет и папкой, и началом имён всех портретов',
+        'tip.importSlot': 'Ванильный слот, который набор перехватит, например mam9',
+        'tip.colCovered': 'Слоты набора, которые заменяет ваш мод',
+        'tip.colMissing': 'Слоты, где остаются ванильные портреты',
         'import.hint': 'Превратить папку с картинками в набор портретов, который перехватывает ванильный слот.',
         'import.folder': 'Папка с картинками', 'import.name': 'Имя набора', 'import.slot': 'Ванильный слот',
         'sel.none': 'Ничего не выбрано', 'sel.game': 'Игра', 'sel.mod': 'Мод',
@@ -147,6 +201,7 @@ function toast(message) {
 
 function applyLanguage() {
     document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+    document.querySelectorAll('[data-tip]').forEach(el => el.title = t(el.dataset.tip));
     renderSelection();
     if (state.found) {
         renderMods();
@@ -228,6 +283,7 @@ function renderCompanions() {
     list.forEach(mod => {
         const label = document.createElement('label');
         label.className = 'inline';
+        label.title = mod.path;                          // какой именно мод отмечаем — видно по пути
         const check = document.createElement('input');
         check.type = 'checkbox';
         check.checked = state.companions.includes(mod.path);
@@ -393,9 +449,12 @@ function renderCoverage() {
         const fill = document.createElement('button');
         fill.className = 'small';
         fill.textContent = t('action.fill');
+        fill.title = t('tip.fill');
         fill.onclick = () => planFill(set.set);
         row.lastElementChild.append(fill);
-        row.querySelector('td').onclick = () => openSlots(set);
+        const name = row.querySelector('td');
+        name.title = t('tip.openSlots');
+        name.onclick = () => openSlots(set);
         body.append(row);
     });
 }
@@ -629,6 +688,7 @@ async function showBackups() {
         const button = document.createElement('button');
         button.className = 'small';
         button.textContent = t('action.restore');
+        button.title = t('tip.restore');
         button.onclick = () => restore(point.stamp);
         block.querySelector('.head').append(button);
         body.append(block);
