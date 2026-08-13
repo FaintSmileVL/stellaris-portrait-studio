@@ -22,14 +22,26 @@ public class PortraitSetImporter {
         this.filePrefix = filePrefix;
     }
 
+    public ChangeSet plan(Path sourceDir, String setName, String slot) throws IOException {
+        return plan(sourceDir, List.of(), setName, slot);
+    }
+
     /**
      * @param sourceDir папка с картинками
+     * @param only      имена файлов, которые брать; пустой список — вся папка
      * @param setName   имя набора: станет и папкой, и префиксом имён портретов
      * @param slot      ванильный слот, который набор перехватывает
      */
-    public ChangeSet plan(Path sourceDir, String setName, String slot) throws IOException {
+    public ChangeSet plan(Path sourceDir, List<String> only, String setName, String slot) throws IOException {
         ChangeSet changeSet = new ChangeSet("Импорт набора " + setName);
         List<Path> images = Images.listImages(sourceDir);
+        if (only != null && !only.isEmpty()) {
+            images.removeIf(image -> !only.contains(image.getFileName().toString()));
+            if (images.isEmpty()) {
+                changeSet.note("Ни одного из выбранных файлов в папке нет");
+                return changeSet;
+            }
+        }
         if (images.isEmpty()) {
             changeSet.note("В папке нет картинок поддерживаемых форматов");
             return changeSet;

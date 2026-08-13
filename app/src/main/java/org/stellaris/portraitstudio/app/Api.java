@@ -115,7 +115,8 @@ public class Api {
             case "plan/fix":
                 return planFix();
             case "plan/import":
-                return planImport(query.get("from"), query.get("name"), query.get("slot"));
+                return planImport(query.get("from"), query.get("name"), query.get("slot"),
+                        query.get("files"));
             case "apply":
                 return apply(query.get("id"));
             case "backups":
@@ -363,11 +364,14 @@ public class Api {
         }
         List<String> issues = new ArrayList<>();
         for (Issue issue : running.finished ? running.issues : List.<Issue>of()) {
+            // пути к самим картинкам: страница показывает пару рядом, иначе одинаковость на слово
             issues.add(Json.object()
                     .field("type", issue.type().name())
                     .field("subject", issue.subject())
                     .field("detail", issue.detail())
                     .field("fixable", false)
+                    .field("path", session.modDir().resolve(issue.subject()).toString())
+                    .field("otherPath", session.modDir().resolve(issue.detail()).toString())
                     .end());
         }
         return Response.json(Json.object()
@@ -388,16 +392,29 @@ public class Api {
         return duplicatesStatus();
     }
 
+    /** Наборы вместе со слотами и тем, какие из них мод уже закрыл: по этому выбирают, куда импортировать. */
     private Response sets() throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
+        PortraitData mod = new PortraitData();
+        readModAndCompanions().values().forEach(mod::mergeFrom);
+
         List<String> sets = new ArrayList<>();
         for (PortraitSet set : PortraitScanner.readPortraitSets(session.gameDir())) {
+            List<String> slots = new ArrayList<>();
+            int covered = 0;
+            for (String slot : set.slots()) {
+                boolean taken = mod.covers(slot);
+                covered += taken ? 1 : 0;
+                slots.add(Json.object().field("name", slot).field("covered", taken).end());
+            }
             sets.add(Json.object()
                     .field("name", set.name())
                     .field("class", set.speciesClass())
-                    .field("slots", set.slots().size())
+                    .field("total", set.slots().size())
+                    .field("covered", covered)
+                    .raw("slots", Json.array(slots))
                     .end());
         }
         return Response.json(Json.object().raw("sets", Json.array(sets)).end());
@@ -513,15 +530,18 @@ public class Api {
         return planResponse(new OverrideGenerator(session.gameDir(), session.modDir(), Session.FILE_PREFIX).plan());
     }
 
-    private Response planImport(String from, String name, String slot) throws IOException {
+    /** @param files выбранные имена файлов через '|'; пусто — берём всю папку */
+    private Response planImport(String from, String name, String slot, String files) throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
         if (from == null || name == null || slot == null) {
             return Response.error("нужны from, name и slot");
         }
+        List<String> only = files == null || files.isEmpty()
+                ? List.of() : Arrays.asList(files.split("\\|"));
         ChangeSet plan = new PortraitSetImporter(session.modDir(), Session.FILE_PREFIX)
-                .plan(Paths.get(from), name, slot);
+                .plan(Paths.get(from), only, name, slot);
         return planResponse(plan);
     }
 

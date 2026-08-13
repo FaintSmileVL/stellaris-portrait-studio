@@ -30,6 +30,11 @@ const I18N = {
         'import.found': 'Images in this folder: ',
         'import.shownPart': ', showing the first ',
         'import.empty': 'No readable images here. Supported: png, jpg, bmp, gif.',
+        'import.picked': 'Picked: ',
+        'import.pickedAll': 'Nothing picked — the whole folder goes in. Click to pick, ctrl to add,'
+            + ' shift for a range, or drag a box over them.',
+        'action.clearPicked': 'Take the whole folder',
+        'tip.clearPicked': 'Drop the selection and import every image in the folder',
         'tip.tab.setup': 'Pick the game, the mod, and the mods loaded alongside it',
         'tip.tab.coverage': 'Which slot of every portrait set your mod covers',
         'tip.tab.issues': 'What the game will silently ignore in your mod',
@@ -63,6 +68,7 @@ const I18N = {
         'slots.covered': 'covered by your mod', 'slot.empty': 'This slot shows vanilla portraits.',
         'action.fillSelected': 'Distribute into selected',
         'slot.picked': 'Selected: ', 'slot.pickHint': 'Tick the slots to spread your folders over.',
+        'slot.free': 'vanilla', 'slot.taken': 'yours',
         'plan.nothing': 'Nothing to change.', 'plan.applied': 'Applied. Files written: ',
         'plan.backup': 'Backup: ', 'issues.none': 'No problems found.',
         'dup.scanning': 'Reading images…', 'action.cancel': 'Cancel',
@@ -113,6 +119,11 @@ const I18N = {
         'import.found': 'Картинок в папке: ',
         'import.shownPart': ', показаны первые ',
         'import.empty': 'Читаемых картинок здесь нет. Понимаются png, jpg, bmp, gif.',
+        'import.picked': 'Выбрано: ',
+        'import.pickedAll': 'Ничего не выбрано — пойдёт вся папка. Клик выбирает, ctrl добавляет,'
+            + ' shift берёт подряд, можно обвести рамкой.',
+        'action.clearPicked': 'Взять всю папку',
+        'tip.clearPicked': 'Снять выделение и импортировать все картинки папки',
         'tip.tab.setup': 'Выбор игры, мода и модов, которые грузятся вместе с ним',
         'tip.tab.coverage': 'Какие слоты наборов портретов закрыты вашим модом',
         'tip.tab.issues': 'То, что игра молча пропустит в вашем моде',
@@ -146,6 +157,7 @@ const I18N = {
         'slots.covered': 'закрыто модом', 'slot.empty': 'Этот слот показывает ванильные портреты.',
         'action.fillSelected': 'Раздать на выбранные',
         'slot.picked': 'Выбрано: ', 'slot.pickHint': 'Отметьте слоты, по которым раздать папки.',
+        'slot.free': 'ваниль', 'slot.taken': 'ваш',
         'plan.nothing': 'Менять нечего.', 'plan.applied': 'Готово. Файлов записано: ',
         'plan.backup': 'Бэкап: ', 'issues.none': 'Проблем не найдено.',
         'dup.scanning': 'Читаю картинки…', 'action.cancel': 'Отмена',
@@ -178,6 +190,8 @@ const state = {
     found: null,
     openSet: null,
     pickedSlots: [],
+    picked: [],
+    lastPicked: -1,
     game: null,
     mod: null,
     audit: null,
@@ -546,9 +560,12 @@ function renderIssues(issues) {
 
         const lines = group.slice(0, 60)
             .map(issue => issue.subject + (issue.detail ? ' → ' + issue.detail : ''));
-        const items = document.createElement('div');
+        const items = type === 'DUPLICATE_IMAGE'
+            ? duplicateList(group.slice(0, 60)) : document.createElement('div');
         items.className = 'items';
-        items.textContent = lines.join('\n');
+        if (type !== 'DUPLICATE_IMAGE') {
+            items.textContent = lines.join('\n');
+        }
         if (expected || lines.length > LIST_LIMIT) {
             const folded = document.createElement('details');
             const summary = document.createElement('summary');
@@ -599,6 +616,48 @@ function showScanProgress(status) {
     }
 }
 
+/** Одинаковость картинок словами не объяснить: показываем обе рядом, крупную — по наведению. */
+function duplicateList(issues) {
+    const list = document.createElement('div');
+    issues.forEach(issue => {
+        const row = document.createElement('div');
+        row.className = 'dup';
+        row.append(smallThumb(issue.path), smallThumb(issue.otherPath));
+        const names = document.createElement('div');
+        names.className = 'names';
+        names.textContent = `${issue.subject}\n= ${issue.detail}`;
+        row.append(names);
+        list.append(row);
+    });
+    return list;
+}
+
+function smallThumb(path) {
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.src = `/api/thumb?token=${TOKEN}&size=64&path=${encodeURIComponent(path)}`;
+    img.onmouseenter = () => showZoom(img, path);
+    img.onmouseleave = hideZoom;
+    return img;
+}
+
+function showZoom(anchor, path) {
+    const zoom = $('#zoom');
+    zoom.innerHTML = '';
+    const big = document.createElement('img');
+    big.src = `/api/thumb?token=${TOKEN}&size=360&path=${encodeURIComponent(path)}`;
+    zoom.append(big);
+    const box = anchor.getBoundingClientRect();
+    // окошко держим у картинки, но не даём ему уехать за нижний край экрана
+    zoom.style.left = Math.min(box.right + 12, window.innerWidth - 380) + 'px';
+    zoom.style.top = Math.min(box.top, window.innerHeight - 400) + 'px';
+    zoom.classList.remove('hidden');
+}
+
+function hideZoom() {
+    $('#zoom').classList.add('hidden');
+}
+
 /* ---------- Plans ---------- */
 
 async function planFill(set, slots) {
@@ -613,7 +672,8 @@ async function planImport() {
     showPlan(await api('plan/import', {
         from: $('#import-from').value.trim(),
         name: $('#import-name').value.trim(),
-        slot: $('#import-slot').value.trim()
+        slot: $('#import-slot').value.trim(),
+        files: state.picked.join('|')                    // пусто — берём всю папку
     }));
 }
 
@@ -623,31 +683,125 @@ async function showImportPreview(path) {
     const grid = $('#import-preview');
     grid.innerHTML = '';
     count.textContent = '';
+    state.picked = [];
+    state.lastPicked = -1;
     if (!path) {
+        renderPickedCount();
         return;
     }
     let listing;
     try {
         listing = await api('images', {path: path});
     } catch (error) {
+        renderPickedCount();
         return;                                          // папки нет — сообщение уже показано
     }
     if (!listing.total) {
         count.textContent = t('import.empty');
+        renderPickedCount();
         return;
     }
     count.textContent = t('import.found') + listing.total
         + (listing.images.length < listing.total ? t('import.shownPart') + listing.images.length : '');
-    listing.images.forEach(image => {
+    listing.images.forEach((image, index) => {
         const figure = document.createElement('figure');
+        figure.dataset.name = image.name;
+        figure.dataset.index = index;
         const img = document.createElement('img');
         img.loading = 'lazy';
+        img.draggable = false;                           // иначе рамка превращается в перетаскивание
         img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(image.path)}`;
         const caption = document.createElement('figcaption');
         caption.textContent = image.name;
         figure.append(img, caption);
+        figure.onclick = event => clickPicture(index, event);
         grid.append(figure);
     });
+    renderPickedCount();
+}
+
+/* ---------- Выделение картинок ---------- */
+
+/** Клик выбирает одну, ctrl добавляет, shift берёт всё от прошлой — как в проводнике. */
+function clickPicture(index, event) {
+    const figures = Array.from($('#import-preview').children);
+    const name = figures[index].dataset.name;
+    if (event.shiftKey && state.lastPicked >= 0) {
+        const from = Math.min(state.lastPicked, index);
+        const to = Math.max(state.lastPicked, index);
+        const range = figures.slice(from, to + 1).map(figure => figure.dataset.name);
+        state.picked = event.ctrlKey ? union(state.picked, range) : range;
+    } else if (event.ctrlKey) {
+        state.picked = state.picked.includes(name)
+            ? state.picked.filter(picked => picked !== name) : state.picked.concat(name);
+        state.lastPicked = index;
+    } else {
+        state.picked = state.picked.length === 1 && state.picked[0] === name ? [] : [name];
+        state.lastPicked = index;
+    }
+    renderPicked();
+}
+
+function union(first, second) {
+    return first.concat(second.filter(item => !first.includes(item)));
+}
+
+function renderPicked() {
+    Array.from($('#import-preview').children).forEach(figure =>
+        figure.classList.toggle('picked', state.picked.includes(figure.dataset.name)));
+    renderPickedCount();
+}
+
+function renderPickedCount() {
+    const total = $('#import-preview').children.length;
+    $('#import-picked').textContent = state.picked.length
+        ? t('import.picked') + state.picked.length + ' / ' + total
+        : (total ? t('import.pickedAll') : '');
+    $('#import-clear').classList.toggle('hidden', !state.picked.length);
+}
+
+/**
+ * Обводка рамкой: тянем от пустого места сетки и берём всё, что пересекли. С shift или ctrl
+ * обведённое добавляется к уже выбранному.
+ */
+function startRubberBand(event) {
+    const grid = $('#import-preview');
+    if (event.button !== 0 || !grid.children.length || event.target.closest('figure')) {
+        return;
+    }
+    const band = $('#band');
+    const origin = {x: event.clientX, y: event.clientY};
+    const base = event.shiftKey || event.ctrlKey ? state.picked.slice() : [];
+    band.classList.remove('hidden');
+
+    const move = moved => {
+        const box = {
+            left: Math.min(origin.x, moved.clientX),
+            top: Math.min(origin.y, moved.clientY),
+            right: Math.max(origin.x, moved.clientX),
+            bottom: Math.max(origin.y, moved.clientY)
+        };
+        band.style.left = box.left + 'px';
+        band.style.top = box.top + 'px';
+        band.style.width = (box.right - box.left) + 'px';
+        band.style.height = (box.bottom - box.top) + 'px';
+
+        const touched = Array.from(grid.children).filter(figure => {
+            const rect = figure.getBoundingClientRect();
+            return rect.left < box.right && rect.right > box.left
+                && rect.top < box.bottom && rect.bottom > box.top;
+        }).map(figure => figure.dataset.name);
+        state.picked = union(base, touched);
+        renderPicked();
+    };
+    const stop = () => {
+        band.classList.add('hidden');
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', stop);
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', stop);
+    event.preventDefault();
 }
 
 function showPlan(plan) {
@@ -733,14 +887,29 @@ async function restore(stamp) {
     await refreshAudit();
 }
 
+/**
+ * Список слотов для импорта: свободные сверху, а внутри — наборы, где ванили осталось больше.
+ * Заполненность набора подписана рядом, иначе непонятно, во что именно вставляешь.
+ */
 async function loadSlotList() {
     const data = await api('sets');
+    const rows = [];
+    data.sets.forEach(set => set.slots.forEach(slot => rows.push({
+        name: slot.name,
+        covered: slot.covered,
+        share: set.total ? set.covered / set.total : 1,
+        label: `${set.name} ${set.covered}/${set.total} · `
+            + t(slot.covered ? 'slot.taken' : 'slot.free')
+    })));
+    rows.sort((a, b) => (a.covered - b.covered) || (a.share - b.share) || a.name.localeCompare(b.name));
+
     const list = $('#slot-list');
     list.innerHTML = '';
-    data.sets.forEach(set => {
+    rows.forEach(row => {
         const option = document.createElement('option');
-        option.value = set.name;
-        option.textContent = `${set.name} (${set.class}, ${set.slots})`;
+        option.value = row.name;
+        option.label = row.label;                        // datalist показывает подпись рядом с именем
+        option.textContent = row.label;
         list.append(option);
     });
 }
@@ -782,6 +951,12 @@ $('#show-workshop').onchange = event => {
 
 $('#import-from').value = localStorage.getItem('sps-import-from') || '';
 $('#import-from').onchange = event => showImportPreview(event.target.value.trim());
+$('#import-preview').onmousedown = startRubberBand;
+$('#import-clear').onclick = () => {
+    state.picked = [];
+    state.lastPicked = -1;
+    renderPicked();
+};
 $('#import-browse').onclick = () => openPicker($('#import-from').value.trim(), path => {
     $('#import-from').value = path;
     localStorage.setItem('sps-import-from', path);

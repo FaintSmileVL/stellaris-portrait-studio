@@ -64,6 +64,32 @@ class PortraitSetImporterTest {
     }
 
     @Test
+    void takesOnlyTheChosenFiles() throws IOException {
+        images("a.png", "b.png", "c.png");
+
+        ChangeSet plan = new PortraitSetImporter(mod, "zz_sps_")
+                .plan(source, List.of("a.png", "c.png"), "neko", "mam9");
+
+        List<Change> images = ofKind(plan, Change.Kind.WRITE_IMAGE);
+        assertEquals(2, images.size());
+        assertEquals(source.resolve("a.png"), images.get(0).imageSource());
+        assertEquals(source.resolve("c.png"), images.get(1).imageSource());
+        // нумерация идёт по выбранным, а не по месту файла в папке
+        assertEquals("neko_01.png", images.get(1).target().getFileName().toString());
+    }
+
+    @Test
+    void saysWhenChosenFilesAreGone() throws IOException {
+        images("a.png");
+
+        ChangeSet plan = new PortraitSetImporter(mod, "zz_sps_")
+                .plan(source, List.of("removed.png"), "neko", "mam9");
+
+        assertTrue(plan.isEmpty());
+        assertTrue(plan.notes().get(0).contains("выбранных"));
+    }
+
+    @Test
     void changesNothingWhenFolderHasNoImages() throws IOException {
         ChangeSet plan = plan();
 

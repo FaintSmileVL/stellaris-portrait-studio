@@ -81,7 +81,12 @@
             <button id="import-browse" data-i18n="action.browse" data-tip="tip.browse">Browse…</button>
         </div>
         <div id="import-count" class="hint"></div>
-        <div id="import-preview" class="grid"></div>
+        <div class="toolbar">
+            <span id="import-picked" class="note"></span>
+            <button id="import-clear" class="small hidden" data-i18n="action.clearPicked"
+                    data-tip="tip.clearPicked">Take the whole folder</button>
+        </div>
+        <div id="import-preview" class="grid pickable"></div>
         <label data-i18n="import.name">Set name</label>
         <input id="import-name" placeholder="mam_neko" data-tip="tip.importName">
         <label data-i18n="import.slot">Vanilla slot to take over</label>
@@ -140,6 +145,8 @@
     </div>
 </div>
 
+<div id="band" class="hidden"></div>
+<div id="zoom" class="hidden"></div>
 <div id="toast"></div>
 <script src="/app.js"></script>
 </body>
