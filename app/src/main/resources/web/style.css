@@ -208,3 +208,5 @@ pre.preview { background: var(--bg); border: 1px solid var(--line); padding: 10p
 }
 
 #toast.show { opacity: 1; }
+
+.hidden { display: none; }

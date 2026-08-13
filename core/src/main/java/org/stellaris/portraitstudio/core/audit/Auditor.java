@@ -3,6 +3,7 @@ package org.stellaris.portraitstudio.core.audit;
 import org.stellaris.portraitstudio.core.PortraitData;
 import org.stellaris.portraitstudio.core.PortraitScanner;
 import org.stellaris.portraitstudio.core.PortraitSet;
+import org.stellaris.portraitstudio.core.Progress;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -131,11 +132,22 @@ public class Auditor {
      * моде это чтение сотен мегабайт.
      */
     public List<Issue> findDuplicateImages() throws IOException {
+        return findDuplicateImages(Progress.NONE);
+    }
+
+    /** @param progress получает счёт прочитанных картинок и может прервать чтение на любой из них */
+    public List<Issue> findDuplicateImages(Progress progress) throws IOException {
         PortraitData mod = PortraitScanner.readPortraits(modDir);
         Map<String, String> byContent = new LinkedHashMap<>();
         List<Issue> duplicates = new ArrayList<>();
+        int total = mod.textures.size();
+        int done = 0;
         for (Map.Entry<String, String> texture : mod.textures.entrySet()) {
+            if (progress.cancelled()) {
+                break;
+            }
             String hash = org.stellaris.portraitstudio.core.img.Images.contentHash(modDir.resolve(texture.getValue()));
+            progress.step(++done, total);
             if (hash == null) {
                 continue;
             }

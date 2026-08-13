@@ -38,7 +38,7 @@ const I18N = {
         'slot.picked': 'Selected: ', 'slot.pickHint': 'Tick the slots to spread your folders over.',
         'plan.nothing': 'Nothing to change.', 'plan.applied': 'Applied. Files written: ',
         'plan.backup': 'Backup: ', 'issues.none': 'No problems found.',
-        'dup.scanning': 'Reading images, this takes a while on big mods…',
+        'dup.scanning': 'Reading images…', 'action.cancel': 'Cancel',
         'type.BROKEN_TEXTURE': 'Missing image files',
         'desc.BROKEN_TEXTURE': 'A texturefile points at a file that is not there. The portrait will not render.',
         'type.TEXTURE_OVER_ENTITY': 'Texture over a 3D portrait',
@@ -89,7 +89,7 @@ const I18N = {
         'slot.picked': 'Выбрано: ', 'slot.pickHint': 'Отметьте слоты, по которым раздать папки.',
         'plan.nothing': 'Менять нечего.', 'plan.applied': 'Готово. Файлов записано: ',
         'plan.backup': 'Бэкап: ', 'issues.none': 'Проблем не найдено.',
-        'dup.scanning': 'Читаю картинки, на большом моде это небыстро…',
+        'dup.scanning': 'Читаю картинки…', 'action.cancel': 'Отмена',
         'type.BROKEN_TEXTURE': 'Ссылки на отсутствующие картинки',
         'desc.BROKEN_TEXTURE': 'texturefile указывает на файл, которого нет. Портрет не отрисуется.',
         'type.TEXTURE_OVER_ENTITY': 'Текстура поверх 3D-портрета',
@@ -474,6 +474,43 @@ function renderIssues(issues) {
     });
 }
 
+/* ---------- Поиск дубликатов ---------- */
+
+/**
+ * Поиск идёт на сервере в своём потоке: здесь только опрос состояния, поэтому кнопка отмены
+ * работает и на моде, который читается минутами.
+ */
+async function startDuplicateScan() {
+    showScanProgress(await api('duplicates'));
+    while (true) {
+        await new Promise(resolve => setTimeout(resolve, 400));
+        const status = await api('duplicates/status');
+        if (status.cancelled && !status.finished) {
+            continue;                                    // отмену увидит сервер на ближайшей картинке
+        }
+        if (!status.running) {
+            showScanProgress(null);
+            if (!status.cancelled) {
+                renderIssues((state.audit ? state.audit.issues : []).concat(status.issues));
+            }
+            return;
+        }
+        showScanProgress(status);
+    }
+}
+
+function showScanProgress(status) {
+    const label = $('#scan-progress');
+    const cancel = $('#scan-cancel');
+    label.classList.toggle('hidden', !status);
+    cancel.classList.toggle('hidden', !status);
+    $('#scan-duplicates').disabled = Boolean(status);
+    if (status) {
+        label.textContent = status.total
+            ? `${t('dup.scanning')} ${status.done}/${status.total}` : t('dup.scanning');
+    }
+}
+
 /* ---------- Plans ---------- */
 
 async function planFill(set, slots) {
@@ -670,10 +707,10 @@ $('#picker-choose').onclick = () => {
         picker.onPick(picker.path);
     }
 };
-$('#scan-duplicates').onclick = async () => {
-    toast(t('dup.scanning'));
-    const data = await api('duplicates');
-    renderIssues((state.audit ? state.audit.issues : []).concat(data.issues));
+$('#scan-duplicates').onclick = () => startDuplicateScan();
+$('#scan-cancel').onclick = async () => {
+    await api('duplicates/cancel');
+    showScanProgress(null);
 };
 
 applyLanguage();

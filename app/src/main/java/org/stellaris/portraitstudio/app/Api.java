@@ -5,6 +5,7 @@ import org.stellaris.portraitstudio.core.ModEntry;
 import org.stellaris.portraitstudio.core.PortraitData;
 import org.stellaris.portraitstudio.core.PortraitScanner;
 import org.stellaris.portraitstudio.core.PortraitSet;
+import org.stellaris.portraitstudio.core.Progress;
 import org.stellaris.portraitstudio.core.audit.AuditReport;
 import org.stellaris.portraitstudio.core.audit.Auditor;
 import org.stellaris.portraitstudio.core.audit.Issue;
@@ -30,6 +31,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Обработчики API. Вся логика живёт в ядре, здесь только перевод в JSON и обратно. */
 public class Api {
@@ -58,7 +60,29 @@ public class Api {
         }
     }
 
+    /** Один идущий поиск копий на приложение: он загружает диск, второй такой же ни к чему. */
+    static class Scan implements Progress {
+        volatile int done;
+        volatile int total;
+        volatile boolean cancelled;
+        volatile boolean finished;
+        volatile String error;
+        volatile List<Issue> issues = List.of();
+
+        @Override
+        public void step(int done, int total) {
+            this.done = done;
+            this.total = total;
+        }
+
+        @Override
+        public boolean cancelled() {
+            return cancelled;
+        }
+    }
+
     private final Session session;
+    private final AtomicReference<Scan> scan = new AtomicReference<>();
 
     public Api(Session session) {
         this.session = session;
@@ -76,6 +100,10 @@ public class Api {
                 return audit();
             case "duplicates":
                 return duplicates();
+            case "duplicates/status":
+                return duplicatesStatus();
+            case "duplicates/cancel":
+                return duplicatesCancel();
             case "sets":
                 return sets();
             case "set":
@@ -294,13 +322,46 @@ public class Api {
                 .end());
     }
 
-    /** Поиск копий одной картинки под разными именами — отдельно, это чтение сотен мегабайт. */
+    /**
+     * Поиск копий одной картинки под разными именами читает сотни мегабайт, поэтому идёт отдельным
+     * потоком: запрос только запускает работу, а страница потом спрашивает, как она продвигается.
+     */
     private Response duplicates() throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
+        Scan running = scan.get();
+        if (running != null && !running.finished) {
+            return duplicatesStatus();
+        }
+        Scan started = new Scan();
+        scan.set(started);
+        Path gameDir = session.gameDir();
+        Path modDir = session.modDir();
+        Thread worker = new Thread(() -> {
+            try {
+                started.issues = new Auditor(gameDir, modDir).findDuplicateImages(started);
+            } catch (Exception e) {
+                started.error = e.getMessage() == null ? e.toString() : e.getMessage();
+            } finally {
+                started.finished = true;
+            }
+        }, "duplicates");
+        worker.setDaemon(true);                          // закрытое окно не должно держать приложение
+        worker.start();
+        return duplicatesStatus();
+    }
+
+    private Response duplicatesStatus() {
+        Scan running = scan.get();
+        if (running == null) {
+            return Response.json(Json.object().field("running", false).field("finished", false).end());
+        }
+        if (running.error != null) {
+            return Response.error(running.error);
+        }
         List<String> issues = new ArrayList<>();
-        for (Issue issue : new Auditor(session.gameDir(), session.modDir()).findDuplicateImages()) {
+        for (Issue issue : running.finished ? running.issues : List.<Issue>of()) {
             issues.add(Json.object()
                     .field("type", issue.type().name())
                     .field("subject", issue.subject())
@@ -308,7 +369,22 @@ public class Api {
                     .field("fixable", false)
                     .end());
         }
-        return Response.json(Json.object().raw("issues", Json.array(issues)).end());
+        return Response.json(Json.object()
+                .field("running", !running.finished)
+                .field("finished", running.finished)
+                .field("cancelled", running.cancelled)
+                .field("done", running.done)
+                .field("total", running.total)
+                .raw("issues", Json.array(issues))
+                .end());
+    }
+
+    private Response duplicatesCancel() {
+        Scan running = scan.get();
+        if (running != null) {
+            running.cancelled = true;
+        }
+        return duplicatesStatus();
     }
 
     private Response sets() throws IOException {
