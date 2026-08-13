@@ -17,6 +17,8 @@ const I18N = {
         'action.refresh': 'Refresh', 'action.duplicates': 'Scan for duplicate images',
         'action.fixOverrides': 'Check vanilla overrides', 'action.preview': 'Preview',
         'action.fixThis': 'Fix this', 'tip.fixThis': 'Build the change that repairs it, to look at before writing',
+        'action.fixPicked': 'Fix picked', 'action.pickAll': 'Pick all', 'action.pickNone': 'Pick none',
+        'dup.keeps': 'stays', 'dup.removes': 'goes',
         'fix.nothing': 'Vanilla overrides are all in place — nothing to change.',
         'action.apply': 'Apply', 'action.fill': 'Distribute', 'action.browse': 'Browse…',
         'action.backups': 'Undo a change', 'action.restore': 'Restore',
@@ -110,6 +112,8 @@ const I18N = {
         'action.refresh': 'Обновить', 'action.duplicates': 'Искать дубликаты картинок',
         'action.fixOverrides': 'Проверить ванильные подмены', 'action.preview': 'Предпросмотр',
         'action.fixThis': 'Исправить', 'tip.fixThis': 'Собрать правку, которая это чинит, — сначала покажем, что изменится',
+        'action.fixPicked': 'Исправить выбранные', 'action.pickAll': 'Выбрать все', 'action.pickNone': 'Снять все',
+        'dup.keeps': 'остаётся', 'dup.removes': 'удалим',
         'fix.nothing': 'Ванильные подмены на месте — менять нечего.',
         'action.apply': 'Применить', 'action.fill': 'Раздать', 'action.browse': 'Обзор…',
         'action.backups': 'Откатить правку', 'action.restore': 'Вернуть',
@@ -202,6 +206,8 @@ const state = {
     lastPicked: -1,
     importOffset: 0,
     importTotal: 0,
+    pickedDupes: [],
+    shownIssues: [],
     game: null,
     mod: null,
     audit: null,
@@ -339,7 +345,7 @@ function toggleCompanion(path, enabled) {
     }
     localStorage.setItem('sps-companions', JSON.stringify(state.companions));
     renderSelection();
-    trySelect(true);
+    trySelect();
 }
 
 function card(title, meta, onClick) {
@@ -373,8 +379,11 @@ function selectMod(mod) {
     trySelect();
 }
 
-/** @param stay остаться на текущей вкладке: смена соседей — это уточнение, а не новый выбор */
-async function trySelect(stay) {
+/**
+ * Пересчитывает выбранное, но никуда не уводит: выбор игры, мода и соседей идёт подряд, и прыжок
+ * на покрытие после каждого клика заставлял возвращаться назад.
+ */
+async function trySelect() {
     if (!state.game || !state.mod) {
         return;
     }
@@ -391,9 +400,6 @@ async function trySelect(stay) {
     }
     await refreshAudit();
     await loadSlotList();
-    if (!stay) {
-        switchTab('coverage');
-    }
 }
 
 async function browse(path) {
@@ -549,8 +555,7 @@ function renderSlotSelection() {
 /** Что утилита умеет собрать сама — кнопка появляется прямо у проблемы, а не отдельно в панели. */
 const FIXES = {
     TEXTURE_OVER_ENTITY: () => planFix(),
-    VANILLA_PREVIEW: () => planFix(),
-    DUPLICATE_IMAGE: () => planDuplicates()
+    VANILLA_PREVIEW: () => planFix()
 };
 
 /** Цвет и порядок задаёт серьёзность: ошибка — не работает, предупреждение — работает не так. */
@@ -562,6 +567,7 @@ const LIST_LIMIT = 8;
 function renderIssues(issues) {
     const box = $('#issue-list');
     box.innerHTML = '';
+    state.shownIssues = issues;
     if (!issues || !issues.length) {
         box.innerHTML = `<p class="hint">${t('issues.none')}</p>`;
         return;
@@ -577,13 +583,31 @@ function renderIssues(issues) {
         block.className = 'issue ' + kind.css;
         block.innerHTML = `<h3><span class="badge">${t('severity.' + kind.css)}</span>`
             + `${t('type.' + type)} — ${group.length}</h3><p>${t('desc.' + type)}</p>`;
-        if (FIXES[type]) {
+        const heading = block.querySelector('h3');
+        if (type === 'DUPLICATE_IMAGE') {
+            const all = group.map(issue => issue.subject);
+            const toggle = document.createElement('button');
+            toggle.className = 'small';
+            const allPicked = all.every(path => state.pickedDupes.includes(path));
+            toggle.textContent = t(allPicked ? 'action.pickNone' : 'action.pickAll');
+            toggle.onclick = () => {
+                state.pickedDupes = allPicked ? [] : all;
+                renderIssues(state.shownIssues);
+            };
+            const fix = document.createElement('button');
+            fix.className = 'small primary';
+            fix.textContent = `${t('action.fixPicked')} (${state.pickedDupes.length})`;
+            fix.title = t('tip.fixThis');
+            fix.disabled = !state.pickedDupes.length;
+            fix.onclick = () => planDuplicates(state.pickedDupes);
+            heading.append(toggle, fix);
+        } else if (FIXES[type]) {
             const fix = document.createElement('button');
             fix.className = 'small primary';
             fix.textContent = t('action.fixThis');
             fix.title = t('tip.fixThis');
             fix.onclick = () => FIXES[type]();
-            block.querySelector('h3').append(fix);
+            heading.append(fix);
         }
 
         const lines = group.slice(0, 60)
@@ -624,6 +648,8 @@ async function startDuplicateScan() {
         if (!status.running) {
             showScanProgress(null);
             if (!status.cancelled) {
+                // по умолчанию отмечены все найденные копии: обычно убирают их разом
+                state.pickedDupes = status.issues.map(issue => issue.subject);
                 renderIssues((state.audit ? state.audit.issues : []).concat(status.issues));
             }
             return;
@@ -644,20 +670,43 @@ function showScanProgress(status) {
     }
 }
 
-/** Одинаковость картинок словами не объяснить: показываем обе рядом, крупную — по наведению. */
+/**
+ * Одинаковость картинок словами не объяснить: показываем обе рядом, крупную — по наведению.
+ * Слева та, что останется, справа та, которую уберём; галочка решает, трогать ли эту пару вообще.
+ */
 function duplicateList(issues) {
     const list = document.createElement('div');
     issues.forEach(issue => {
         const row = document.createElement('div');
         row.className = 'dup';
-        row.append(smallThumb(issue.path), smallThumb(issue.otherPath));
-        const names = document.createElement('div');
-        names.className = 'names';
-        names.textContent = `${issue.subject}\n= ${issue.detail}`;
-        row.append(names);
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.checked = state.pickedDupes.includes(issue.subject);
+        check.onchange = () => pickDupe(issue.subject, check.checked);
+        row.append(check,
+            duplicateSide(issue.otherPath, issue.detail, t('dup.keeps')),
+            duplicateSide(issue.path, issue.subject, t('dup.removes'), 'goes'));
         list.append(row);
     });
     return list;
+}
+
+function duplicateSide(path, name, label, css) {
+    const side = document.createElement('figure');
+    side.className = 'side ' + (css || '');
+    side.title = name;
+    const caption = document.createElement('figcaption');
+    caption.textContent = `${label}: ${name.split('/').pop()}`;
+    side.append(smallThumb(path), caption);
+    return side;
+}
+
+function pickDupe(path, picked) {
+    state.pickedDupes = state.pickedDupes.filter(known => known !== path);
+    if (picked) {
+        state.pickedDupes.push(path);
+    }
+    renderIssues(state.shownIssues);
 }
 
 function smallThumb(path) {
@@ -693,8 +742,8 @@ async function planFill(set, slots) {
 }
 
 /** Убрать копии: удаляется та, что нашлась позже, — первая остаётся, ссылки на неё не трогаем. */
-async function planDuplicates() {
-    showPlan(await api('plan/duplicates'));
+async function planDuplicates(only) {
+    showPlan(await api('plan/duplicates', {only: (only || []).join('|')}));
 }
 
 /** Пустой план не показываем панелью: раньше кнопка «чинила» и внешне не происходило ничего. */

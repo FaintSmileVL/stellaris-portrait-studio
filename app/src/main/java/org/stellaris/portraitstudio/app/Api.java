@@ -117,7 +117,7 @@ public class Api {
             case "plan/fix":
                 return planFix();
             case "plan/duplicates":
-                return planDuplicates();
+                return planDuplicates(query.get("only"));
             case "plan/import":
                 return planImport(query.get("from"), query.get("name"), query.get("slot"),
                         query.get("files"));
@@ -536,8 +536,12 @@ public class Api {
         return planResponse(new OverrideGenerator(session.gameDir(), session.modDir(), Session.FILE_PREFIX).plan());
     }
 
-    /** Чистка копий работает по последнему поиску: искать заново значило бы читать мод второй раз. */
-    private Response planDuplicates() throws IOException {
+    /**
+     * Чистка копий работает по последнему поиску: искать заново значило бы читать мод второй раз.
+     *
+     * @param only пути копий через '|' — те пары, что отмечены в списке; пусто — все найденные
+     */
+    private Response planDuplicates(String only) throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
@@ -545,15 +549,25 @@ public class Api {
         if (finished == null || !finished.finished) {
             return Response.error("сначала найдите дубликаты");
         }
-        if (finished.issues.isEmpty()) {
-            return Response.error("копий не найдено");
+        List<Issue> chosen = finished.issues;
+        if (only != null && !only.isEmpty()) {
+            List<String> wanted = Arrays.asList(only.split("\\|"));
+            chosen = new ArrayList<>();
+            for (Issue issue : finished.issues) {
+                if (wanted.contains(issue.subject())) {
+                    chosen.add(issue);
+                }
+            }
+        }
+        if (chosen.isEmpty()) {
+            return Response.error("копий не выбрано");
         }
         Set<String> scripted = PortraitScanner.readScriptedPortraits(session.gameDir()).keySet();
         scripted = new java.util.LinkedHashSet<>(scripted);
         for (Path dir : modAndCompanions()) {
             scripted.addAll(PortraitScanner.readScriptedPortraits(dir).keySet());
         }
-        return planResponse(new DuplicateCleaner(session.modDir(), scripted).plan(finished.issues));
+        return planResponse(new DuplicateCleaner(session.modDir(), scripted).plan(chosen));
     }
 
     /** @param files выбранные имена файлов через '|'; пусто — берём всю папку */

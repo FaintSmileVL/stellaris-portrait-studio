@@ -150,9 +150,12 @@ tr:hover td { background: var(--panel); }
     overflow: auto;
 }
 
-.dup { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.dup { display: flex; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .dup img { width: 48px; height: 48px; object-fit: contain; background: var(--panel-2); border-radius: 3px; cursor: zoom-in; }
-.dup .names { white-space: pre-wrap; color: var(--muted); }
+.dup input { display: inline-block; width: auto; margin: 0; }
+.dup .side { display: flex; align-items: center; gap: 6px; margin: 0; }
+.dup .side figcaption { color: var(--muted); }
+.dup .side.goes figcaption { color: var(--warn); }
 
 /* Увеличенная картинка поверх всего: внутри прокручиваемого списка ей было бы тесно. */
 #zoom {
