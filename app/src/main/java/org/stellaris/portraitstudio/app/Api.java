@@ -14,6 +14,7 @@ import org.stellaris.portraitstudio.core.img.Images;
 import org.stellaris.portraitstudio.core.ops.Applier;
 import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
+import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
@@ -31,6 +32,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Обработчики API. Вся логика живёт в ядре, здесь только перевод в JSON и обратно. */
@@ -114,6 +116,8 @@ public class Api {
                 return planFill(query.get("set"), query.get("slots"));
             case "plan/fix":
                 return planFix();
+            case "plan/duplicates":
+                return planDuplicates();
             case "plan/import":
                 return planImport(query.get("from"), query.get("name"), query.get("slot"),
                         query.get("files"));
@@ -532,6 +536,26 @@ public class Api {
         return planResponse(new OverrideGenerator(session.gameDir(), session.modDir(), Session.FILE_PREFIX).plan());
     }
 
+    /** Чистка копий работает по последнему поиску: искать заново значило бы читать мод второй раз. */
+    private Response planDuplicates() throws IOException {
+        if (!session.ready()) {
+            return Response.error("сначала выберите игру и мод");
+        }
+        Scan finished = scan.get();
+        if (finished == null || !finished.finished) {
+            return Response.error("сначала найдите дубликаты");
+        }
+        if (finished.issues.isEmpty()) {
+            return Response.error("копий не найдено");
+        }
+        Set<String> scripted = PortraitScanner.readScriptedPortraits(session.gameDir()).keySet();
+        scripted = new java.util.LinkedHashSet<>(scripted);
+        for (Path dir : modAndCompanions()) {
+            scripted.addAll(PortraitScanner.readScriptedPortraits(dir).keySet());
+        }
+        return planResponse(new DuplicateCleaner(session.modDir(), scripted).plan(finished.issues));
+    }
+
     /** @param files выбранные имена файлов через '|'; пусто — берём всю папку */
     private Response planImport(String from, String name, String slot, String files) throws IOException {
         if (!session.ready()) {
@@ -581,6 +605,7 @@ public class Api {
         }
         Applier.Result result = new Applier(session.modDir()).apply(plan);
         session.forget(id);
+        scan.set(null);                                  // мод изменился: прошлый поиск копий устарел
         return Response.json(Json.object()
                 .field("written", result.written)
                 .field("deleted", result.deleted)

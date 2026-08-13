@@ -94,7 +94,7 @@ const I18N = {
         'issues.show': 'Show the list',
         'severity.error': 'breaks', 'severity.warn': 'works, but not as meant', 'severity.info': 'as intended',
         'type.DUPLICATE_IMAGE': 'Duplicate images',
-        'desc.DUPLICATE_IMAGE': 'Different portrait names point at byte-identical pictures, so two slots show the same face.'
+        'desc.DUPLICATE_IMAGE': 'Different portrait names point at byte-identical pictures, so two slots show the same face. Fixing removes the copy found later, cleans its name out of the rules, and closes the gap left in the numbering.'
     },
     ru: {
         'tab.setup': 'Настройка', 'tab.coverage': 'Покрытие', 'tab.issues': 'Проблемы', 'tab.import': 'Импорт',
@@ -187,7 +187,7 @@ const I18N = {
         'issues.show': 'Показать список',
         'severity.error': 'не работает', 'severity.warn': 'работает не так', 'severity.info': 'так и задумано',
         'type.DUPLICATE_IMAGE': 'Одинаковые картинки',
-        'desc.DUPLICATE_IMAGE': 'Разные имена портретов ведут на побайтово одинаковые картинки, поэтому два слота показывают одно лицо.'
+        'desc.DUPLICATE_IMAGE': 'Разные имена портретов ведут на побайтово одинаковые картинки, поэтому два слота показывают одно лицо. Исправление удалит ту копию, что нашлась позже, вычистит её имя из правил и подтянет нумерацию, чтобы не осталось дырки.'
     }
 };
 
@@ -549,7 +549,8 @@ function renderSlotSelection() {
 /** Что утилита умеет собрать сама — кнопка появляется прямо у проблемы, а не отдельно в панели. */
 const FIXES = {
     TEXTURE_OVER_ENTITY: () => planFix(),
-    VANILLA_PREVIEW: () => planFix()
+    VANILLA_PREVIEW: () => planFix(),
+    DUPLICATE_IMAGE: () => planDuplicates()
 };
 
 /** Цвет и порядок задаёт серьёзность: ошибка — не работает, предупреждение — работает не так. */
@@ -689,6 +690,11 @@ function hideZoom() {
 
 async function planFill(set, slots) {
     showPlan(await api('plan/fill', {set: set, slots: (slots || []).join(',')}));
+}
+
+/** Убрать копии: удаляется та, что нашлась позже, — первая остаётся, ссылки на неё не трогаем. */
+async function planDuplicates() {
+    showPlan(await api('plan/duplicates'));
 }
 
 /** Пустой план не показываем панелью: раньше кнопка «чинила» и внешне не происходило ничего. */

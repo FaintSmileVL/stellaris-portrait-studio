@@ -134,6 +134,24 @@ class ApplierTest {
     }
 
     @Test
+    void restoreSurvivesARenameThatReusesAName() throws IOException {
+        // переименование b -> a: имя a в одной правке и удаляется, и создаётся заново
+        Path first = mod.resolve("a.txt");
+        Path second = mod.resolve("b.txt");
+        Files.writeString(first, "первый");
+        Files.writeString(second, "второй");
+
+        Applier.Result applied = new Applier(mod).apply(new ChangeSet("переименование")
+                .add(Change.delete(first))
+                .add(Change.text(first, "второй"))
+                .add(Change.delete(second)));
+        new Applier(mod).restore(applied.backup);
+
+        assertEquals("первый", Files.readString(first));
+        assertEquals("второй", Files.readString(second));
+    }
+
+    @Test
     void listsBackupsNewestFirstWithTheirTitles() throws IOException {
         new Applier(mod).apply(new ChangeSet("первая правка").add(Change.text(mod.resolve("a.txt"), "1")));
         Path second = mod.resolve(Applier.BACKUP_DIR).resolve("29990101-000000");

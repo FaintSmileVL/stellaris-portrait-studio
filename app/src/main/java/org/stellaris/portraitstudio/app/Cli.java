@@ -2,6 +2,7 @@ package org.stellaris.portraitstudio.app;
 
 import org.stellaris.portraitstudio.core.GameLocator;
 import org.stellaris.portraitstudio.core.ModEntry;
+import org.stellaris.portraitstudio.core.PortraitScanner;
 import org.stellaris.portraitstudio.core.audit.AuditReport;
 import org.stellaris.portraitstudio.core.audit.Auditor;
 import org.stellaris.portraitstudio.core.audit.Issue;
@@ -9,6 +10,7 @@ import org.stellaris.portraitstudio.core.audit.SetCoverage;
 import org.stellaris.portraitstudio.core.ops.Applier;
 import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
+import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
@@ -20,8 +22,10 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Консольный режим: те же операции, что и в интерфейсе. Изменения по умолчанию только показываются,
@@ -34,6 +38,7 @@ public class Cli {
             "  serve [--port N] [--no-browser]      интерфейс в браузере (режим по умолчанию)",
             "  audit --mod DIR [--also DIR]         покрытие слотов и найденные проблемы",
             "  duplicates --mod DIR                 картинки-дубликаты по содержимому",
+            "  dedupe --mod DIR [--apply]           убрать копии: уходит та, что нашлась позже",
             "  fill --mod DIR --set NAME [--slots a,b] [--apply]",
             "  fix --mod DIR [--apply]              подмена ванильных портретов-моделей",
             "  import --mod DIR --from DIR --name NAME --slot SLOT [--apply]",
@@ -87,6 +92,8 @@ public class Cli {
                 return audit(gameDir, modDir, options.get("also"));
             case "duplicates":
                 return duplicates(gameDir, modDir);
+            case "dedupe":
+                return dedupe(gameDir, modDir, apply);
             case "fill":
                 return execute(new SlotDistributor(gameDir, modDir, Session.FILE_PREFIX)
                         .plan(options.get("set"), split(options.get("slots"))), modDir, apply);
@@ -186,6 +193,18 @@ public class Cli {
         System.out.println("\nВозвращено файлов: " + result.written
                 + ", удалено созданных: " + result.deleted);
         return 0;
+    }
+
+    /** Убирает найденные копии: из пары уходит та, что встретилась позже. */
+    private int dedupe(Path gameDir, Path modDir, boolean apply) throws IOException {
+        List<Issue> duplicates = new Auditor(gameDir, modDir).findDuplicateImages();
+        System.out.println("Копий найдено: " + duplicates.size());
+        if (duplicates.isEmpty()) {
+            return 0;
+        }
+        Set<String> scripted = new LinkedHashSet<>(PortraitScanner.readScriptedPortraits(gameDir).keySet());
+        scripted.addAll(PortraitScanner.readScriptedPortraits(modDir).keySet());
+        return execute(new DuplicateCleaner(modDir, scripted).plan(duplicates), modDir, apply);
     }
 
     private int execute(ChangeSet plan, Path modDir, boolean apply) throws IOException {

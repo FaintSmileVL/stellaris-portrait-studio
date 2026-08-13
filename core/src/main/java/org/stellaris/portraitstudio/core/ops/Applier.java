@@ -108,22 +108,25 @@ public class Applier {
         }
         int written = 0;
         int deleted = 0;
-        for (String line : Files.readAllLines(manifest, StandardCharsets.UTF_8)) {
-            int space = line.indexOf(' ');
-            if (line.startsWith("#") || space < 0) {
-                continue;
+        List<String> entries = entries(backupDir);
+        // Сначала убираем всё созданное и только потом возвращаем прежнее: переименование — это
+        // удаление одного имени и создание другого, и эти имена пересекаются. В один проход
+        // возвращённый файл тут же удалялся бы как «созданный нами».
+        for (String entry : entries) {
+            if (entry.startsWith(NEW + " ") && Files.deleteIfExists(modDir.resolve(entry.substring(4)))) {
+                deleted++;
             }
-            String kind = line.substring(0, space);
-            String relative = line.substring(space + 1);
-            Path target = modDir.resolve(relative);
+        }
+        for (String entry : entries) {
+            int space = entry.indexOf(' ');
+            String kind = entry.substring(0, space);
             if (kind.equals(NEW)) {
-                if (Files.deleteIfExists(target)) {
-                    deleted++;
-                }
                 continue;
             }
+            String relative = entry.substring(space + 1);
             Path saved = backupDir.resolve(relative);
             if (Files.isRegularFile(saved)) {
+                Path target = modDir.resolve(relative);
                 Files.createDirectories(target.getParent());
                 Files.copy(saved, target, StandardCopyOption.REPLACE_EXISTING);
                 written++;
