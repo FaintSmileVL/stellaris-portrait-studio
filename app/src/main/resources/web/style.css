@@ -169,6 +169,10 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
 
 #slot-body, #plan-body, #picker-body, #backup-body { overflow: auto; padding: 16px 18px; flex: 1; }
 
+/* Чекбокс слота живёт в заголовке, а input по умолчанию у нас блочный и во всю ширину. */
+#slot-body h3 { display: flex; align-items: center; gap: 6px; }
+#slot-body h3 input { display: inline-block; width: auto; margin: 0; }
+
 .backup { border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; margin-bottom: 10px; }
 .backup .head { display: flex; align-items: center; gap: 10px; }
 .backup .head b { flex: 1; font-weight: 600; }

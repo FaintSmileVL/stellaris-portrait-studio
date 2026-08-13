@@ -34,6 +34,8 @@ const I18N = {
         'import.folder': 'Folder with images', 'import.name': 'Set name', 'import.slot': 'Vanilla slot to take over',
         'sel.none': 'Nothing selected', 'sel.game': 'Game', 'sel.mod': 'Mod',
         'slots.covered': 'covered by your mod', 'slot.empty': 'This slot shows vanilla portraits.',
+        'action.fillSelected': 'Distribute into selected',
+        'slot.picked': 'Selected: ', 'slot.pickHint': 'Tick the slots to spread your folders over.',
         'plan.nothing': 'Nothing to change.', 'plan.applied': 'Applied. Files written: ',
         'plan.backup': 'Backup: ', 'issues.none': 'No problems found.',
         'dup.scanning': 'Reading images, this takes a while on big mods…',
@@ -83,6 +85,8 @@ const I18N = {
         'import.folder': 'Папка с картинками', 'import.name': 'Имя набора', 'import.slot': 'Ванильный слот',
         'sel.none': 'Ничего не выбрано', 'sel.game': 'Игра', 'sel.mod': 'Мод',
         'slots.covered': 'закрыто модом', 'slot.empty': 'Этот слот показывает ванильные портреты.',
+        'action.fillSelected': 'Раздать на выбранные',
+        'slot.picked': 'Выбрано: ', 'slot.pickHint': 'Отметьте слоты, по которым раздать папки.',
         'plan.nothing': 'Менять нечего.', 'plan.applied': 'Готово. Файлов записано: ',
         'plan.backup': 'Бэкап: ', 'issues.none': 'Проблем не найдено.',
         'dup.scanning': 'Читаю картинки, на большом моде это небыстро…',
@@ -108,6 +112,8 @@ const state = {
     showWorkshop: localStorage.getItem('sps-workshop') === '1',
     companions: JSON.parse(localStorage.getItem('sps-companions') || '[]'),
     found: null,
+    openSet: null,
+    pickedSlots: [],
     game: null,
     mod: null,
     audit: null,
@@ -399,11 +405,20 @@ async function openSlots(set) {
     const body = $('#slot-body');
     body.innerHTML = '';
     panel.classList.remove('hidden');
+    state.openSet = set.set;
+    state.pickedSlots = [];
+    renderSlotSelection();
 
     const detail = await api('set', {name: set.set});
     detail.slots.forEach(slot => {
         const block = document.createElement('div');
-        block.innerHTML = `<h3>${slot.name}${slot.covered ? ` — ${slot.count}` : ' — ' + t('slot.empty')}</h3>`;
+        const title = document.createElement('h3');
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.onchange = () => pickSlot(slot.name, check.checked);
+        title.append(check, document.createTextNode(' ' + slot.name
+            + (slot.covered ? ` — ${slot.count}` : ' — ' + t('slot.empty'))));
+        block.append(title);
         const grid = document.createElement('div');
         grid.className = 'grid';
         slot.portraits.forEach(portrait => {
@@ -419,6 +434,20 @@ async function openSlots(set) {
         block.append(grid);
         body.append(block);
     });
+}
+
+function pickSlot(name, picked) {
+    state.pickedSlots = state.pickedSlots.filter(slot => slot !== name);
+    if (picked) {
+        state.pickedSlots.push(name);
+    }
+    renderSlotSelection();
+}
+
+function renderSlotSelection() {
+    $('#slot-selection').textContent = state.pickedSlots.length
+        ? t('slot.picked') + state.pickedSlots.join(' ') : t('slot.pickHint');
+    $('#fill-selected').disabled = !state.pickedSlots.length;
 }
 
 /* ---------- Issues ---------- */
@@ -447,8 +476,8 @@ function renderIssues(issues) {
 
 /* ---------- Plans ---------- */
 
-async function planFill(set) {
-    showPlan(await api('plan/fill', {set: set}));
+async function planFill(set, slots) {
+    showPlan(await api('plan/fill', {set: set, slots: (slots || []).join(',')}));
 }
 
 async function planFix() {
@@ -610,6 +639,7 @@ $('#lang').onchange = event => {
 };
 $('#refresh-audit').onclick = refreshAudit;
 $('#show-backups').onclick = showBackups;
+$('#fill-selected').onclick = () => planFill(state.openSet, state.pickedSlots);
 $('#fix-overrides').onclick = planFix;
 $('#import-plan').onclick = planImport;
 $('#plan-apply').onclick = applyPlan;
