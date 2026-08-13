@@ -443,6 +443,32 @@ const LIST_LIMIT = 8;
 /** До скольких картинок правку показываем сеткой превью, а не счётом по папкам. */
 const PLAN_PREVIEW_LIMIT = 40;
 
+/**
+ * Пропорции портрета: ширина, делённая на высоту. Границы взяты из работающих модов — у Anime
+ * Girls высота всегда 380, восемь картинок из десяти лежат между 1.0 и 2.07, а самый частый
+ * размер 496×380, то есть 1.3. Дальше портрет в ряду начинает выделяться шириной.
+ */
+const RATIO_GOOD = [1.0, 1.6];
+const RATIO_FAIR = [0.8, 2.1];
+
+/** Подпись с размерами: цвет говорит, насколько картинка попадает в привычный формат. */
+function sizeCaption(size) {
+    const caption = document.createElement('figcaption');
+    caption.className = 'size';
+    if (!size) {
+        return caption;
+    }
+    const ratio = size.targetWidth / size.targetHeight;
+    const grade = ratio >= RATIO_GOOD[0] && ratio <= RATIO_GOOD[1] ? 'good'
+        : ratio >= RATIO_FAIR[0] && ratio <= RATIO_FAIR[1] ? 'fair' : 'poor';
+    caption.classList.add(grade);
+    caption.title = t('size.' + grade);
+    caption.textContent = size.width === size.targetWidth && size.height === size.targetHeight
+        ? `${size.width}×${size.height}`
+        : `${size.width}×${size.height} → ${size.targetWidth}×${size.targetHeight}`;
+    return caption;
+}
+
 function renderIssues(issues) {
     const box = $('#issue-list');
     box.innerHTML = '';
@@ -719,7 +745,7 @@ async function showImportPreview(path, keepPicked) {
         img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(image.path)}`;
         const caption = document.createElement('figcaption');
         caption.textContent = image.name;
-        figure.append(img, caption);
+        figure.append(img, caption, sizeCaption(image.size));
         figure.onclick = event => clickPicture(index, event);
         grid.append(figure);
     });
@@ -873,14 +899,7 @@ function showPlan(plan) {
             }
             const caption = document.createElement('figcaption');
             caption.textContent = change.target.split(/[\\/]/).pop();
-            figure.append(img, caption);
-            if (change.size) {
-                const size = document.createElement('figcaption');
-                size.className = 'size';
-                size.textContent = `${change.size.width}×${change.size.height}`
-                    + ` → ${change.size.targetWidth}×${change.size.targetHeight}`;
-                figure.append(size);
-            }
+            figure.append(img, caption, sizeCaption(change.size));
             grid.append(figure);
         });
         body.append(grid);

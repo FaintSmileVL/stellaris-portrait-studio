@@ -624,9 +624,14 @@ public class Api {
         if (change.kind() != Change.Kind.WRITE_IMAGE || change.imageSource() == null) {
             return "null";
         }
+        return sizeOf(change.imageSource(), change.imageHeight());
+    }
+
+    /** @param wantedHeight высота, к которой картинку приведут; 0 — оставить как есть */
+    private static String sizeOf(Path file, int wantedHeight) {
         try {
-            int[] source = Images.sizeOf(change.imageSource());
-            int height = change.imageHeight() > 0 ? change.imageHeight() : source[1];
+            int[] source = Images.sizeOf(file);
+            int height = wantedHeight > 0 ? wantedHeight : source[1];
             return Json.object()
                     .field("width", source[0])
                     .field("height", source[1])
@@ -717,6 +722,7 @@ public class Api {
             shown.add(Json.object()
                     .field("name", file.getFileName().toString())
                     .field("path", file.toString())
+                    .raw("size", sizeOf(file, Images.PORTRAIT_HEIGHT))
                     .end());
         }
         return Response.json(Json.object()
