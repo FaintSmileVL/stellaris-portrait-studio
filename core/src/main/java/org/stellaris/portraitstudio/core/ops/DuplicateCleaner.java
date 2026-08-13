@@ -118,15 +118,17 @@ public class DuplicateCleaner {
         changeSet.note("Убрано копий: " + filesToDelete.size());
         changeSet.note("Портретов удалено из правил: " + namesToDrop.size());
         if (!renames.isEmpty()) {
-            changeSet.note("Переименовано, чтобы нумерация шла подряд: " + renames.size());
+            changeSet.note("Последних номеров переставлено на освободившиеся места: " + renames.size());
         }
         return changeSet;
     }
 
     /**
-     * Новые имена для оставшихся портретов серии {@code имя_NN}: после удаления середины номера
-     * идут с дырками. Серию трогаем целиком или не трогаем вовсе — половинчатое переименование
-     * запутало бы сильнее дырки.
+     * Новые имена для оставшихся портретов серии {@code имя_NN}: после удаления в нумерации остаются
+     * дырки. Закрываем их последними номерами серии — переименований выходит столько же, сколько
+     * дырок, тогда как сдвиг всего хвоста задел бы каждого, кто идёт следом.
+     * <p>
+     * Серию трогаем целиком или не трогаем вовсе: имя, которое зовёт скрипт, переименовывать нельзя.
      */
     private Map<String, String> renames(PortraitData mod, Set<String> dropped) {
         Map<String, List<String>> series = new LinkedHashMap<>();
@@ -146,20 +148,45 @@ public class DuplicateCleaner {
             if (!touched || !safe) {
                 continue;
             }
-            names.sort(String::compareTo);
-            int digits = digitsOf(names.get(0));
-            int next = 0;
+
+            List<String> survivors = new ArrayList<>();
+            int first = Integer.MAX_VALUE;
             for (String name : names) {
-                if (dropped.contains(name)) {
-                    continue;
+                first = Math.min(first, numberOf(name));
+                if (!dropped.contains(name)) {
+                    survivors.add(name);
                 }
-                String wanted = entry.getKey() + String.format("%0" + digits + "d", next++);
-                if (!wanted.equals(name)) {
-                    renames.put(name, wanted);
+            }
+            survivors.sort((left, right) -> Integer.compare(numberOf(left), numberOf(right)));
+
+            // после чистки серия должна занять номера подряд, начиная с прежнего первого
+            int last = first + survivors.size() - 1;
+            List<Integer> holes = new ArrayList<>();
+            Set<Integer> taken = new LinkedHashSet<>();
+            survivors.forEach(name -> taken.add(numberOf(name)));
+            for (int number = first; number <= last; number++) {
+                if (!taken.contains(number)) {
+                    holes.add(number);
                 }
+            }
+
+            int digits = digitsOf(names.get(0));
+            int hole = 0;
+            // с конца: именно последние номера и переезжают в освободившиеся места
+            for (int at = survivors.size() - 1; at >= 0 && hole < holes.size(); at--) {
+                String name = survivors.get(at);
+                if (numberOf(name) <= last) {
+                    break;                               // остальные уже стоят на своих местах
+                }
+                renames.put(name, entry.getKey() + String.format("%0" + digits + "d", holes.get(hole++)));
             }
         }
         return renames;
+    }
+
+    private static int numberOf(String name) {
+        Matcher matcher = NUMBERED.matcher(name);
+        return matcher.matches() ? Integer.parseInt(matcher.group(2)) : 0;
     }
 
     private static int digitsOf(String name) {

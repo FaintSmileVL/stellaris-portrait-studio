@@ -58,7 +58,7 @@ class DuplicateCleanerTest {
     }
 
     @Test
-    void closesTheGapInNumbering() throws IOException {
+    void closesTheGapWithTheLastPictureOfTheSeries() throws IOException {
         modWithACopy();
 
         apply(plan());
@@ -69,6 +69,26 @@ class DuplicateCleanerTest {
         assertFalse(Files.exists(images.resolve("neko_02.png")));
         assertTrue(rules().contains("neko_01 = { texturefile"), rules());
         assertFalse(rules().contains("neko_02"), rules());
+    }
+
+    @Test
+    void movesOnlyAsManyPicturesAsThereAreGaps() throws IOException {
+        modWithSeries(8, 2);                             // копия — в середине, neko_02
+
+        ChangeSet plan = plan();
+
+        // сдвиг хвоста переименовал бы пять картинок, перестановка последней — одну
+        assertEquals(1, plan.changes().stream()
+                .filter(change -> change.kind() == Change.Kind.WRITE_IMAGE).count(),
+                plan.notes().toString());
+        apply(plan);
+        Path images = mod.resolve("gfx/models/portraits/test");
+        assertTrue(Files.exists(images.resolve("neko_02.png")));
+        assertFalse(Files.exists(images.resolve("neko_07.png")));
+        for (int at = 0; at <= 6; at++) {
+            assertTrue(Files.exists(images.resolve(String.format("neko_%02d.png", at))),
+                    "нумерация должна идти подряд, потерялся neko_" + at);
+        }
     }
 
     @Test
@@ -141,6 +161,31 @@ class DuplicateCleanerTest {
                 + "\t\tspecies = { set = { portraits = { neko_00 neko_01 neko_02 } } }\n"
                 + "\t}\n"
                 + "}\n");
+    }
+
+    /** Серия из {@code count} портретов, где номер {@code copyAt} — точная копия первого. */
+    private void modWithSeries(int count, int copyAt) throws IOException {
+        Path images = mod.resolve("gfx/models/portraits/test");
+        StringBuilder portraits = new StringBuilder("portraits = {\n");
+        StringBuilder list = new StringBuilder();
+        for (int at = 0; at < count; at++) {
+            String name = String.format("neko_%02d", at);
+            Path file = images.resolve(name + ".png");
+            if (at == copyAt) {
+                Files.copy(images.resolve("neko_00.png"), file);
+            } else {
+                Images.writePng(colored(new Color(20 * at, 90, 200 - 10 * at)), file);
+            }
+            portraits.append("\t").append(name)
+                    .append(" = { texturefile = \"gfx/models/portraits/test/").append(name).append(".png\" }\n");
+            list.append(name).append(' ');
+        }
+        portraits.append("}\n");
+
+        Path rules = mod.resolve(PortraitScanner.PORTRAITS_DIR).resolve("90_test.txt");
+        Files.createDirectories(rules.getParent());
+        Files.writeString(rules, portraits + "portrait_groups = {\n\tmam1 = {\n\t\tdefault = neko_00\n"
+                + "\t\tspecies = { set = { portraits = { " + list.toString().trim() + " } } }\n\t}\n}\n");
     }
 
     private static BufferedImage colored(Color color) {
