@@ -75,6 +75,10 @@ const I18N = {
         'slot.picked': 'Selected: ', 'slot.pickHint': 'Tick the slots to spread your folders over.',
         'slot.free': 'vanilla', 'slot.taken': 'yours',
         'plan.nothing': 'Nothing to change.', 'plan.applied': 'Applied. Files written: ',
+        'plan.written': 'written', 'plan.deleted': 'removed', 'plan.everyFile': 'Every file, one by one',
+        'action.renumber': 'Close gaps in numbering',
+        'tip.renumber': 'Renaming what follows a removed picture keeps the numbering unbroken, but'
+            + ' makes the change many times larger',
         'plan.backup': 'Backup: ', 'issues.none': 'No problems found.',
         'dup.scanning': 'Reading images…', 'action.cancel': 'Cancel',
         'type.BROKEN_TEXTURE': 'Missing image files',
@@ -170,6 +174,10 @@ const I18N = {
         'slot.picked': 'Выбрано: ', 'slot.pickHint': 'Отметьте слоты, по которым раздать папки.',
         'slot.free': 'ваниль', 'slot.taken': 'ваш',
         'plan.nothing': 'Менять нечего.', 'plan.applied': 'Готово. Файлов записано: ',
+        'plan.written': 'записать', 'plan.deleted': 'удалить', 'plan.everyFile': 'Все файлы по одному',
+        'action.renumber': 'Подтянуть нумерацию',
+        'tip.renumber': 'Переименовать то, что идёт после удалённой картинки, чтобы номера шли'
+            + ' подряд. Правка от этого разрастается в разы',
         'plan.backup': 'Бэкап: ', 'issues.none': 'Проблем не найдено.',
         'dup.scanning': 'Читаю картинки…', 'action.cancel': 'Отмена',
         'type.BROKEN_TEXTURE': 'Ссылки на отсутствующие картинки',
@@ -214,6 +222,7 @@ const state = {
     importTotal: 0,
     pickedDupes: [],
     shownIssues: [],
+    renumber: localStorage.getItem('sps-renumber') !== '',
     game: null,
     mod: null,
     audit: null,
@@ -607,13 +616,27 @@ function renderIssues(issues) {
                 state.pickedDupes = allPicked ? [] : all;
                 renderIssues(state.shownIssues);
             };
+            const renumber = document.createElement('label');
+            renumber.className = 'inline';
+            renumber.title = t('tip.renumber');
+            const renumberBox = document.createElement('input');
+            renumberBox.type = 'checkbox';
+            renumberBox.checked = state.renumber;
+            renumberBox.onchange = () => {
+                state.renumber = renumberBox.checked;
+                localStorage.setItem('sps-renumber', state.renumber ? '1' : '');
+            };
+            const renumberText = document.createElement('span');
+            renumberText.textContent = t('action.renumber');
+            renumber.append(renumberBox, renumberText);
+
             const fix = document.createElement('button');
             fix.className = 'small primary';
             fix.textContent = `${t('action.fixPicked')} (${state.pickedDupes.length})`;
             fix.title = t('tip.fixThis');
             fix.disabled = !state.pickedDupes.length;
             fix.onclick = () => planDuplicates(state.pickedDupes);
-            heading.append(toggle, fix);
+            heading.append(renumber, toggle, fix);
         } else if (FIXES[type]) {
             const fix = document.createElement('button');
             fix.className = 'small primary';
@@ -756,7 +779,8 @@ async function planFill(set, slots) {
 
 /** Убрать копии: удаляется та, что нашлась позже, — первая остаётся, ссылки на неё не трогаем. */
 async function planDuplicates(only) {
-    showPlan(await api('plan/duplicates', {only: (only || []).join('|')}));
+    showPlan(await api('plan/duplicates',
+        {only: (only || []).join('|'), renumber: state.renumber ? '1' : '0'}));
 }
 
 /** Пустой план не показываем панелью: раньше кнопка «чинила» и внешне не происходило ничего. */
@@ -946,18 +970,48 @@ function showPlan(plan) {
     if (!plan.changes.length) {
         body.insertAdjacentHTML('beforeend', `<p class="hint">${t('plan.nothing')}</p>`);
     }
-    plan.changes.forEach(change => {
+    // Файлы правил показываем целиком — их немного, и содержимое важно. Картинок бывают сотни:
+    // построчный список ничего не сообщает, кроме своей длины, поэтому сначала счёт по папкам.
+    plan.changes.filter(change => change.kind === 'WRITE_TEXT').forEach(change => {
+        body.append(changeLine(change));
+        const pre = document.createElement('pre');
+        pre.className = 'preview';
+        pre.textContent = change.preview;
+        body.append(pre);
+    });
+
+    const rest = plan.changes.filter(change => change.kind !== 'WRITE_TEXT');
+    if (!rest.length) {
+        return;
+    }
+    const byFolder = {};
+    rest.forEach(change => {
+        const folder = change.target.replace(/[\\/][^\\/]*$/, '');
+        const counts = byFolder[folder] = byFolder[folder] || {written: 0, deleted: 0};
+        counts[change.kind === 'DELETE' ? 'deleted' : 'written']++;
+    });
+    Object.keys(byFolder).sort().forEach(folder => {
         const line = document.createElement('div');
         line.className = 'change';
-        line.innerHTML = `<span class="${change.exists ? 'over' : 'new'}">${change.kind}</span> ${change.target}`;
+        const counts = byFolder[folder];
+        line.innerHTML = `<span class="new">${counts.written}</span> ${t('plan.written')}`
+            + ` · <span class="over">${counts.deleted}</span> ${t('plan.deleted')} — ${folder}`;
         body.append(line);
-        if (change.kind === 'WRITE_TEXT') {
-            const pre = document.createElement('pre');
-            pre.className = 'preview';
-            pre.textContent = change.preview;
-            body.append(pre);
-        }
     });
+
+    const folded = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = `${t('plan.everyFile')} (${rest.length})`;
+    folded.append(summary);
+    rest.forEach(change => folded.append(changeLine(change)));
+    body.append(folded);
+}
+
+function changeLine(change) {
+    const line = document.createElement('div');
+    line.className = 'change';
+    line.innerHTML = `<span class="${change.exists ? 'over' : 'new'}">${change.kind}</span> ${change.target}`;
+    return line;
     $('#plan-status').textContent = '';
     $('#plan-apply').disabled = !plan.id;
     $('#plan-panel').classList.remove('hidden');

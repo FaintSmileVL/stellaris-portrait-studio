@@ -117,7 +117,7 @@ public class Api {
             case "plan/fix":
                 return planFix();
             case "plan/duplicates":
-                return planDuplicates(query.get("only"));
+                return planDuplicates(query.get("only"), query.get("renumber"));
             case "plan/import":
                 return planImport(query.get("from"), query.get("name"), query.get("slot"),
                         query.get("files"));
@@ -541,9 +541,10 @@ public class Api {
     /**
      * Чистка копий работает по последнему поиску: искать заново значило бы читать мод второй раз.
      *
-     * @param only пути копий через '|' — те пары, что отмечены в списке; пусто — все найденные
+     * @param only     пути копий через '|' — те пары, что отмечены в списке; пусто — все найденные
+     * @param renumber "0" оставляет дырки в нумерации: правка выходит короче в разы
      */
-    private Response planDuplicates(String only) throws IOException {
+    private Response planDuplicates(String only, String renumber) throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
@@ -569,7 +570,8 @@ public class Api {
         for (Path dir : modAndCompanions()) {
             scripted.addAll(PortraitScanner.readScriptedPortraits(dir).keySet());
         }
-        return planResponse(new DuplicateCleaner(session.modDir(), scripted).plan(chosen));
+        return planResponse(new DuplicateCleaner(session.modDir(), scripted)
+                .plan(chosen, !"0".equals(renumber)));
     }
 
     /** @param files выбранные имена файлов через '|'; пусто — берём всю папку */
