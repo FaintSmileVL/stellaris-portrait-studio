@@ -76,7 +76,9 @@ public class Server {
             String path = exchange.getRequestURI().getPath().substring("/api/".length());
             Api.Response response = api.handle(path, Json.query(exchange.getRequestURI().getRawQuery()));
             send(exchange, response.status, response.contentType, response.body);
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            // не Exception: любой Error, вылетевший наружу, уносит поток пула, и после четырёх
+            // таких запросов сервер перестаёт отвечать вообще, ничего об этом не сказав
             String message = e.getMessage() == null ? e.toString() : e.getMessage();
             send(exchange, 500, "application/json",
                     Json.object().field("error", message).end().getBytes(StandardCharsets.UTF_8));
