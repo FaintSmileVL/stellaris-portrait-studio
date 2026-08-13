@@ -76,6 +76,17 @@ public class SlotDistributor {
         }
         parts = resize(parts, slots.size());
         Map<String, Part> assignment = assign(slots, parts, mod);
+        // резать больше нечего: портретов меньше, чем слотов, и часть слотов останется ванильной
+        List<String> starved = new ArrayList<>();
+        for (String slot : slots) {
+            if (!assignment.containsKey(slot)) {
+                starved.add(slot);
+            }
+        }
+        if (assignment.isEmpty()) {
+            changeSet.note("Портретов мода не хватило ни на один слот набора");
+            return changeSet;
+        }
 
         StringBuilder text = new StringBuilder();
         text.append("# Раздача портретов по слотам набора ").append(set.name())
@@ -85,6 +96,9 @@ public class SlotDistributor {
         text.append("portrait_groups = {\n");
         for (String slot : slots) {
             Part part = assignment.get(slot);
+            if (part == null) {
+                continue;
+            }
             text.append("\t").append(slot).append(" = {\t\t# ").append(part.folder).append("\n");
             text.append("\t\tdefault = ").append(part.portraits.get(0)).append("\n");
             String joined = String.join(" ", part.portraits);
@@ -97,6 +111,9 @@ public class SlotDistributor {
             changeSet.note(slot + " <- " + part.folder + " (" + part.portraits.size() + ")");
         }
         text.append("}\n");
+        if (!starved.isEmpty()) {
+            changeSet.note("Портретов не хватило, останутся ванильными: " + String.join(" ", starved));
+        }
 
         Path target = modDir.resolve(PortraitScanner.PORTRAITS_DIR)
                 .resolve(filePrefix + set.name() + "_slots.txt");

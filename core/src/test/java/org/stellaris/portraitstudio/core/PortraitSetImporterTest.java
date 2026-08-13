@@ -1,0 +1,97 @@
+package org.stellaris.portraitstudio.core;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.stellaris.portraitstudio.core.img.Images;
+import org.stellaris.portraitstudio.core.ops.Change;
+import org.stellaris.portraitstudio.core.ops.ChangeSet;
+import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Импорт превращает папку картинок в набор, который перехватывает ванильный слот. */
+class PortraitSetImporterTest {
+    @TempDir
+    Path mod;
+    @TempDir
+    Path source;
+
+    @Test
+    void declaresPortraitsAndGroupThatTakesOverTheSlot() throws IOException {
+        images("b.png", "a.png");
+
+        ChangeSet plan = plan();
+
+        List<Change> images = ofKind(plan, Change.Kind.WRITE_IMAGE);
+        assertEquals(2, images.size());
+        // порядок задаётся именами файлов, а не порядком обхода папки
+        assertEquals("neko_00.png", images.get(0).target().getFileName().toString());
+        assertEquals(source.resolve("a.png"), images.get(0).imageSource());
+        assertEquals(Images.PORTRAIT_HEIGHT, images.get(0).imageHeight());
+
+        String text = onlyText(plan);
+        assertTrue(text.contains("neko_00 = { texturefile = \"gfx/models/portraits/neko/neko_00.png\""));
+        assertTrue(text.contains("\tmam9 = {"));
+        assertTrue(text.contains("default = neko_00"));
+        // add оставил бы ванильные портреты в списке слота
+        assertTrue(text.contains("species = { set = { portraits = { neko_00 neko_01 } } }"));
+    }
+
+    @Test
+    void writesRulesUnderPrefixedName() throws IOException {
+        images("a.png");
+
+        Path target = onlyChange(plan(), Change.Kind.WRITE_TEXT).target();
+
+        assertEquals(mod.resolve(PortraitScanner.PORTRAITS_DIR).resolve("zz_sps_neko.txt"), target);
+    }
+
+    @Test
+    void takesOnlyReadableImages() throws IOException {
+        images("a.png");
+        Files.writeString(source.resolve("readme.txt"), "не картинка");
+        Files.createDirectory(source.resolve("nested"));
+
+        assertEquals(1, ofKind(plan(), Change.Kind.WRITE_IMAGE).size());
+    }
+
+    @Test
+    void changesNothingWhenFolderHasNoImages() throws IOException {
+        ChangeSet plan = plan();
+
+        assertTrue(plan.isEmpty());
+        assertTrue(plan.notes().get(0).contains("нет картинок"));
+    }
+
+    private ChangeSet plan() throws IOException {
+        return new PortraitSetImporter(mod, "zz_sps_").plan(source, "neko", "mam9");
+    }
+
+    private void images(String... names) throws IOException {
+        for (String name : names) {
+            Images.writePng(new BufferedImage(100, 200, BufferedImage.TYPE_INT_ARGB), source.resolve(name));
+        }
+    }
+
+    private static List<Change> ofKind(ChangeSet plan, Change.Kind kind) {
+        return plan.changes().stream().filter(change -> change.kind() == kind).collect(Collectors.toList());
+    }
+
+    private static Change onlyChange(ChangeSet plan, Change.Kind kind) {
+        List<Change> found = ofKind(plan, kind);
+        assertEquals(1, found.size());
+        return found.get(0);
+    }
+
+    private static String onlyText(ChangeSet plan) {
+        return onlyChange(plan, Change.Kind.WRITE_TEXT).text();
+    }
+}
