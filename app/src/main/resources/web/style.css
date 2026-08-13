@@ -146,6 +146,10 @@ label { display: block; color: var(--muted); margin-bottom: 4px; }
 label.inline { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; cursor: pointer; }
 label.inline input { display: inline-block; width: auto; margin: 0; }
 
+.companions { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.companions label.inline { margin: 0; }
+.companions .meta { color: var(--muted); font-size: 12px; }
+
 .panel {
     position: fixed;
     top: 0; right: 0; bottom: 0;

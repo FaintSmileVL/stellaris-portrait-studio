@@ -8,6 +8,11 @@ const I18N = {
         'setup.game': 'Game', 'setup.mod': 'Mod', 'setup.manual': 'Pick a folder manually',
         'setup.workshop': 'Also show Workshop mods (Steam overwrites them on update)',
         'setup.noMods': 'No mods with portraits in ',
+        'setup.companions': 'Loaded together with it',
+        'setup.companionsHint': 'Patches and add-ons that ship alongside your mod. Their portraits'
+            + ' close slots too, so coverage counts them.',
+        'setup.pickModFirst': 'Pick a mod first.',
+        'sel.also': 'with ',
         'col.set': 'Set', 'col.class': 'Class', 'col.covered': 'Covered', 'col.missing': 'Uncovered slots',
         'action.refresh': 'Refresh', 'action.duplicates': 'Scan for duplicate images',
         'action.fixOverrides': 'Fix vanilla overrides', 'action.preview': 'Preview',
@@ -41,6 +46,11 @@ const I18N = {
         'setup.game': 'Игра', 'setup.mod': 'Мод', 'setup.manual': 'Выбрать папку вручную',
         'setup.workshop': 'Показывать и моды мастерской (Steam перезапишет их при обновлении)',
         'setup.noMods': 'Модов с портретами нет в папке ',
+        'setup.companions': 'Грузится вместе с ним',
+        'setup.companionsHint': 'Патчи и дополнения, которые стоят рядом с вашим модом. Их портреты'
+            + ' тоже закрывают слоты, поэтому покрытие считается вместе с ними.',
+        'setup.pickModFirst': 'Сначала выберите мод.',
+        'sel.also': 'вместе с ',
         'col.set': 'Набор', 'col.class': 'Класс', 'col.covered': 'Закрыто', 'col.missing': 'Незакрытые слоты',
         'action.refresh': 'Обновить', 'action.duplicates': 'Искать дубликаты картинок',
         'action.fixOverrides': 'Починить ванильные подмены', 'action.preview': 'Предпросмотр',
@@ -74,6 +84,7 @@ const I18N = {
 const state = {
     lang: localStorage.getItem('sps-lang') || 'en',
     showWorkshop: localStorage.getItem('sps-workshop') === '1',
+    companions: JSON.parse(localStorage.getItem('sps-companions') || '[]'),
     found: null,
     game: null,
     mod: null,
@@ -111,6 +122,7 @@ function applyLanguage() {
     renderSelection();
     if (state.found) {
         renderMods();
+        renderCompanions();
     }
     if (state.audit) {
         renderCoverage();
@@ -124,7 +136,16 @@ function renderSelection() {
         box.textContent = t('sel.none');
         return;
     }
-    box.innerHTML = `${t('sel.game')}: <b>${state.game.version || ''}</b> · ${t('sel.mod')}: <b>${state.mod.name}</b>`;
+    const also = state.companions.length
+        ? ` · ${t('sel.also')}<b>${state.companions.map(nameOfMod).join(', ')}</b>` : '';
+    box.innerHTML = `${t('sel.game')}: <b>${state.game.version || ''}</b>`
+        + ` · ${t('sel.mod')}: <b>${state.mod.name}</b>${also}`;
+}
+
+function nameOfMod(path) {
+    const known = state.found
+        ? state.found.mods.concat(state.found.workshopMods).find(mod => mod.path === path) : null;
+    return known ? known.name : path;
 }
 
 /* ---------- Setup ---------- */
@@ -139,6 +160,7 @@ async function loadSetup() {
         selectGame(state.found.games[0], true);
     }
     renderMods();
+    renderCompanions();
     browse('');
 }
 
@@ -162,6 +184,43 @@ function renderMods() {
         }
         box.append(el);
     });
+}
+
+/** Соседи — те же найденные моды, кроме выбранного: галочка добавляет их покрытие к нашему. */
+function renderCompanions() {
+    const box = $('#companions');
+    box.innerHTML = '';
+    if (!state.mod) {
+        box.innerHTML = `<p class="hint">${t('setup.pickModFirst')}</p>`;
+        return;
+    }
+    const list = state.found.mods.concat(state.showWorkshop ? state.found.workshopMods : [])
+        .filter(mod => mod.path !== state.mod.path);
+    list.forEach(mod => {
+        const label = document.createElement('label');
+        label.className = 'inline';
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.checked = state.companions.includes(mod.path);
+        check.onchange = () => toggleCompanion(mod.path, check.checked);
+        const text = document.createElement('span');
+        text.textContent = mod.name;
+        const meta = document.createElement('span');
+        meta.className = 'meta';
+        meta.textContent = mod.workshop ? 'workshop' : 'local';
+        label.append(check, text, meta);
+        box.append(label);
+    });
+}
+
+function toggleCompanion(path, enabled) {
+    state.companions = state.companions.filter(known => known !== path);
+    if (enabled) {
+        state.companions.push(path);
+    }
+    localStorage.setItem('sps-companions', JSON.stringify(state.companions));
+    renderSelection();
+    trySelect(true);
 }
 
 function card(title, meta, onClick) {
@@ -189,18 +248,33 @@ function selectGame(game, silent) {
 
 function selectMod(mod) {
     state.mod = mod;
+    state.companions = state.companions.filter(path => path !== mod.path);
     renderSelection();
+    renderCompanions();
     trySelect();
 }
 
-async function trySelect() {
+/** @param stay остаться на текущей вкладке: смена соседей — это уточнение, а не новый выбор */
+async function trySelect(stay) {
     if (!state.game || !state.mod) {
         return;
     }
-    await api('select', {game: state.game.path, mod: state.mod.path});
+    const selection = await api('select', {
+        game: state.game.path,
+        mod: state.mod.path,
+        also: state.companions.join('|')
+    });
+    if (selection.also.join('|') !== state.companions.join('|')) {
+        state.companions = selection.also;               // папки могли исчезнуть с прошлого запуска
+        localStorage.setItem('sps-companions', JSON.stringify(state.companions));
+        renderSelection();
+        renderCompanions();
+    }
     await refreshAudit();
     await loadSlotList();
-    switchTab('coverage');
+    if (!stay) {
+        switchTab('coverage');
+    }
 }
 
 async function browse(path) {
@@ -451,6 +525,7 @@ $('#show-workshop').onchange = event => {
     localStorage.setItem('sps-workshop', state.showWorkshop ? '1' : '');
     if (state.found) {
         renderMods();
+        renderCompanions();
     }
 };
 

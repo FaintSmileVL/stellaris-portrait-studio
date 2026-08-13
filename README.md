@@ -26,6 +26,8 @@ The tool finds all four, explains each in plain language, and can fix them.
 
 Launch the app and it opens in your browser. Pick your game and mod — both are usually found
 automatically — and the coverage screen shows every portrait set with the slots your mod covers.
+If a patch or an add-on ships alongside your mod, tick it under the mod list: the game loads them
+together, so their portraits count towards coverage as well.
 
 The same operations are available from the command line:
 

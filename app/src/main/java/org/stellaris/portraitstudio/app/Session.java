@@ -3,6 +3,7 @@ package org.stellaris.portraitstudio.app;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -14,6 +15,8 @@ public class Session {
 
     private volatile Path gameDir;
     private volatile Path modDir;
+    /** Моды, которые грузятся вместе с выбранным: их портреты тоже закрывают слоты. */
+    private volatile List<Path> companions = List.of();
 
     private final Map<String, ChangeSet> plans = new ConcurrentHashMap<>();
     private final AtomicInteger planCounter = new AtomicInteger();
@@ -26,9 +29,14 @@ public class Session {
         return modDir;
     }
 
-    public void select(Path gameDir, Path modDir) {
+    public List<Path> companions() {
+        return companions;
+    }
+
+    public void select(Path gameDir, Path modDir, List<Path> companions) {
         this.gameDir = gameDir;
         this.modDir = modDir;
+        this.companions = List.copyOf(companions);
     }
 
     public boolean ready() {

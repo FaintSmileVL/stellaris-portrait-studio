@@ -27,6 +27,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -67,7 +68,7 @@ public class Api {
             case "browse":
                 return browse(query.get("path"));
             case "select":
-                return select(query.get("game"), query.get("mod"));
+                return select(query.get("game"), query.get("mod"), query.get("also"));
             case "audit":
                 return audit();
             case "duplicates":
@@ -177,7 +178,12 @@ public class Api {
                 .end());
     }
 
-    private Response select(String game, String mod) {
+    /**
+     * @param also соседние моды через '|': запятая встречается в именах папок, а вертикальная черта
+     *             в путях Windows запрещена. Исчезнувшие с диска папки молча выпадают — список
+     *             приходит из сохранённого выбора и мог устареть, поэтому в ответе он уже очищенный.
+     */
+    private Response select(String game, String mod, String also) {
         if (game == null || mod == null) {
             return Response.error("нужны game и mod");
         }
@@ -189,19 +195,63 @@ public class Api {
         if (!Files.isDirectory(modDir)) {
             return Response.error("папка мода не найдена");
         }
-        session.select(gameDir, modDir);
+
+        List<Path> companions = new ArrayList<>();
+        List<String> companionPaths = new ArrayList<>();
+        if (also != null && !also.isEmpty()) {
+            for (String path : also.split("\\|")) {
+                Path companion = Paths.get(path);
+                if (!path.isEmpty() && !companion.equals(modDir) && Files.isDirectory(companion)) {
+                    companions.add(companion);
+                    companionPaths.add(companion.toString());
+                }
+            }
+        }
+        session.select(gameDir, modDir, companions);
         return Response.json(Json.object()
                 .field("game", gameDir.toString())
                 .field("mod", modDir.toString())
                 .field("version", GameLocator.readGameVersion(gameDir))
+                .strings("also", companionPaths)
                 .end());
+    }
+
+    /** Выбранный мод и его соседи — в порядке, в котором их читает игра. */
+    private List<Path> modAndCompanions() {
+        List<Path> dirs = new ArrayList<>();
+        dirs.add(session.modDir());
+        dirs.addAll(session.companions());
+        return dirs;
+    }
+
+    /** Данные каждого мода отдельно: texturefile указывает путь от своего корня, а не от общего. */
+    private Map<Path, PortraitData> readModAndCompanions() throws IOException {
+        Map<Path, PortraitData> sources = new LinkedHashMap<>();
+        for (Path dir : modAndCompanions()) {
+            sources.put(dir, PortraitScanner.readPortraits(dir));
+        }
+        return sources;
+    }
+
+    private static Path texturePath(Map<Path, PortraitData> sources, String portrait) {
+        for (Map.Entry<Path, PortraitData> source : sources.entrySet()) {
+            String texture = source.getValue().textures.get(portrait);
+            if (texture != null) {
+                return source.getKey().resolve(texture);
+            }
+        }
+        return null;
     }
 
     private Response audit() throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
-        AuditReport report = new Auditor(session.gameDir(), session.modDir()).run();
+        Auditor auditor = new Auditor(session.gameDir(), session.modDir());
+        for (Path companion : session.companions()) {
+            auditor.withCompanion(companion);
+        }
+        AuditReport report = auditor.run();
 
         List<String> coverage = new ArrayList<>();
         for (SetCoverage set : report.coverage()) {
@@ -271,7 +321,9 @@ public class Api {
             return Response.error("нужно имя набора");
         }
         List<PortraitSet> sets = PortraitScanner.readPortraitSets(session.gameDir());
-        sets.addAll(PortraitScanner.readPortraitSets(session.modDir()));
+        for (Path dir : modAndCompanions()) {
+            sets.addAll(PortraitScanner.readPortraitSets(dir));
+        }
         PortraitSet set = null;
         for (PortraitSet candidate : sets) {
             if (candidate.name().equals(name)) {
@@ -283,7 +335,9 @@ public class Api {
             return Response.error("набор не найден: " + name);
         }
 
-        PortraitData mod = PortraitScanner.readPortraits(session.modDir());
+        Map<Path, PortraitData> sources = readModAndCompanions();
+        PortraitData mod = new PortraitData();
+        sources.values().forEach(mod::mergeFrom);
         List<String> slots = new ArrayList<>();
         for (String slot : set.slots()) {
             List<String> previews = new ArrayList<>();
@@ -293,14 +347,14 @@ public class Api {
                 portraits.add(slot);
             }
             for (String portrait : portraits) {
-                String texture = mod.textures.get(portrait);
+                Path texture = texturePath(sources, portrait);
                 if (texture == null || shown >= 24) {
                     continue;
                 }
                 shown++;
                 previews.add(Json.object()
                         .field("name", portrait)
-                        .field("path", session.modDir().resolve(texture).toString())
+                        .field("path", texture.toString())
                         .end());
             }
             slots.add(Json.object()
@@ -324,17 +378,19 @@ public class Api {
         if (name == null) {
             return Response.error("нужно имя слота");
         }
-        PortraitData mod = PortraitScanner.readPortraits(session.modDir());
+        Map<Path, PortraitData> sources = readModAndCompanions();
+        PortraitData mod = new PortraitData();
+        sources.values().forEach(mod::mergeFrom);
         List<String> portraits = new ArrayList<>();
         for (String portrait : mod.portraitsOf(name)) {
-            String texture = mod.textures.get(portrait);
+            Path texture = texturePath(sources, portrait);
             if (texture == null) {
                 continue;
             }
             portraits.add(Json.object()
                     .field("name", portrait)
-                    .field("texture", texture)
-                    .field("path", session.modDir().resolve(texture).toString())
+                    .field("texture", mod.textures.get(portrait))
+                    .field("path", texture.toString())
                     .end());
         }
         return Response.json(Json.object()
@@ -425,8 +481,10 @@ public class Api {
             return Response.error("нет пути");
         }
         Path file = Paths.get(rawPath).toAbsolutePath().normalize();
-        if (!file.startsWith(session.modDir().toAbsolutePath().normalize())
-                && !file.startsWith(session.gameDir().toAbsolutePath().normalize())) {
+        List<Path> allowed = modAndCompanions();
+        allowed.add(session.gameDir());
+        boolean inside = allowed.stream().anyMatch(dir -> file.startsWith(dir.toAbsolutePath().normalize()));
+        if (!inside) {
             return new Response(403, "text/plain", "вне разрешённых папок".getBytes(StandardCharsets.UTF_8));
         }
         if (!Files.isRegularFile(file)) {
