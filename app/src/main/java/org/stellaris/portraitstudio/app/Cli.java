@@ -1,0 +1,195 @@
+package org.stellaris.portraitstudio.app;
+
+import org.stellaris.portraitstudio.core.GameLocator;
+import org.stellaris.portraitstudio.core.audit.AuditReport;
+import org.stellaris.portraitstudio.core.audit.Auditor;
+import org.stellaris.portraitstudio.core.audit.Issue;
+import org.stellaris.portraitstudio.core.audit.SetCoverage;
+import org.stellaris.portraitstudio.core.ops.Applier;
+import org.stellaris.portraitstudio.core.ops.Change;
+import org.stellaris.portraitstudio.core.ops.ChangeSet;
+import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
+import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
+import org.stellaris.portraitstudio.core.ops.SlotDistributor;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Консольный режим: те же операции, что и в интерфейсе. Изменения по умолчанию только показываются,
+ * запись — по явному --apply.
+ */
+public class Cli {
+    private static final String USAGE = String.join("\n",
+            "Stellaris Portrait Studio",
+            "",
+            "  serve [--port N] [--no-browser]      интерфейс в браузере (режим по умолчанию)",
+            "  audit --mod DIR [--also DIR]         покрытие слотов и найденные проблемы",
+            "  duplicates --mod DIR                 картинки-дубликаты по содержимому",
+            "  fill --mod DIR --set NAME [--slots a,b] [--apply]",
+            "  fix --mod DIR [--apply]              подмена ванильных портретов-моделей",
+            "  import --mod DIR --from DIR --name NAME --slot SLOT [--apply]",
+            "",
+            "  --game DIR   папка игры (по умолчанию находится сама)",
+            "  --apply      записать изменения, сделав бэкап в .sps-backup");
+
+    public int run(String[] args) throws IOException {
+        Map<String, String> options = parse(args);
+        String command = args[0];
+        if (command.equals("--help") || command.equals("-h") || command.equals("help")) {
+            System.out.println(USAGE);
+            return 0;
+        }
+
+        Path gameDir = resolveGame(options.get("game"));
+        if (gameDir == null) {
+            System.err.println("Не найдена папка игры. Укажите её через --game");
+            return 2;
+        }
+        Path modDir = options.containsKey("mod") ? Paths.get(options.get("mod")) : null;
+        if (modDir == null) {
+            System.err.println("Укажите мод через --mod");
+            return 2;
+        }
+        boolean apply = options.containsKey("apply");
+
+        switch (command) {
+            case "audit":
+                return audit(gameDir, modDir, options.get("also"));
+            case "duplicates":
+                return duplicates(gameDir, modDir);
+            case "fill":
+                return execute(new SlotDistributor(gameDir, modDir, Session.FILE_PREFIX)
+                        .plan(options.get("set"), split(options.get("slots"))), modDir, apply);
+            case "fix":
+                return execute(new OverrideGenerator(gameDir, modDir, Session.FILE_PREFIX).plan(), modDir, apply);
+            case "import":
+                return execute(new PortraitSetImporter(modDir, Session.FILE_PREFIX)
+                        .plan(Paths.get(options.get("from")), options.get("name"), options.get("slot")),
+                        modDir, apply);
+            default:
+                System.err.println("Неизвестная команда: " + command);
+                System.err.println(USAGE);
+                return 2;
+        }
+    }
+
+    private int audit(Path gameDir, Path modDir, String companion) throws IOException {
+        Auditor auditor = new Auditor(gameDir, modDir);
+        if (companion != null) {
+            for (String path : split(companion)) {
+                auditor.withCompanion(Paths.get(path));
+            }
+        }
+        AuditReport report = auditor.run();
+
+        for (SetCoverage set : report.coverage()) {
+            String mark = set.complete() ? "OK" : (set.covered() == 0 ? "--" : "~~");
+            System.out.printf("%s %-28s %-18s %d/%d%n", mark, set.set(), set.speciesClass(),
+                    set.covered(), set.total());
+        }
+        System.out.printf("%nИТОГО: %d/%d слотов закрыто модом%n", report.coveredSlots(), report.totalSlots());
+
+        for (Issue.Type type : Issue.Type.values()) {
+            List<Issue> issues = report.issuesOf(type);
+            if (issues.isEmpty()) {
+                continue;
+            }
+            System.out.println("\n" + describe(type) + " — " + issues.size());
+            for (Issue issue : issues) {
+                System.out.println("   " + issue.subject()
+                        + (issue.detail() == null ? "" : " -> " + issue.detail()));
+            }
+        }
+        return 0;
+    }
+
+    private int duplicates(Path gameDir, Path modDir) throws IOException {
+        List<Issue> issues = new Auditor(gameDir, modDir).findDuplicateImages();
+        System.out.println("Дубликатов картинок: " + issues.size());
+        for (Issue issue : issues) {
+            System.out.println("   " + issue.subject() + " == " + issue.detail());
+        }
+        return 0;
+    }
+
+    private int execute(ChangeSet plan, Path modDir, boolean apply) throws IOException {
+        System.out.println(plan.title());
+        for (String note : plan.notes()) {
+            System.out.println("   " + note);
+        }
+        if (plan.isEmpty()) {
+            System.out.println("Изменений нет.");
+            return 0;
+        }
+        for (Change change : plan.changes()) {
+            System.out.println("   " + change.kind() + " " + modDir.relativize(change.target()));
+        }
+        if (!apply) {
+            System.out.println("\nЭто предпросмотр. Повторите с --apply, чтобы записать.");
+            return 0;
+        }
+        Applier.Result result = new Applier(modDir).apply(plan);
+        System.out.println("\nЗаписано файлов: " + result.written
+                + (result.backup == null ? "" : ", бэкап: " + result.backup));
+        return 0;
+    }
+
+    private static String describe(Issue.Type type) {
+        switch (type) {
+            case BROKEN_TEXTURE:
+                return "Ссылки на несуществующие картинки";
+            case TEXTURE_OVER_ENTITY:
+                return "Ванильные портреты-модели, подменённые текстурой (не сработает)";
+            case VANILLA_PREVIEW:
+                return "Слоты, где превью останется ванильным";
+            case ADD_INSTEAD_OF_SET:
+                return "Группы с add вместо set (ваниль остаётся в выборе)";
+            case DANGLING_REFERENCE:
+                return "Ссылки на портреты, которых нет ни в моде, ни в игре";
+            case ORPHAN_GROUP:
+                return "Группы вне слотов (не ошибка, если их зовут из скрипта)";
+            case DUPLICATE_IMAGE:
+                return "Одинаковые картинки под разными именами";
+            default:
+                return type.name();
+        }
+    }
+
+    private Path resolveGame(String explicit) {
+        if (explicit != null) {
+            return Paths.get(explicit);
+        }
+        List<Path> found = GameLocator.findGameDirs();
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    private static List<String> split(String value) {
+        return value == null || value.isEmpty() ? List.of() : Arrays.asList(value.split(","));
+    }
+
+    /** Разбор вида --key value и флагов --key; своими силами, чтобы не тянуть зависимость. */
+    private static Map<String, String> parse(String[] args) {
+        Map<String, String> options = new LinkedHashMap<>();
+        List<String> rest = new ArrayList<>();
+        for (int i = 1; i < args.length; i++) {
+            if (!args[i].startsWith("--")) {
+                rest.add(args[i]);
+                continue;
+            }
+            String key = args[i].substring(2);
+            if (i + 1 < args.length && !args[i + 1].startsWith("--")) {
+                options.put(key, args[++i]);
+            } else {
+                options.put(key, "");
+            }
+        }
+        return options;
+    }
+}

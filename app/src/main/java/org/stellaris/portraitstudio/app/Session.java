@@ -1,0 +1,52 @@
+package org.stellaris.portraitstudio.app;
+
+import org.stellaris.portraitstudio.core.ops.ChangeSet;
+
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Что выбрано в текущем запуске и какие планы изменений ждут подтверждения. */
+public class Session {
+    /** Префикс файлов, которые генерирует утилита: по нему их легко найти и удалить. */
+    public static final String FILE_PREFIX = "zz_sps_";
+
+    private volatile Path gameDir;
+    private volatile Path modDir;
+
+    private final Map<String, ChangeSet> plans = new ConcurrentHashMap<>();
+    private final AtomicInteger planCounter = new AtomicInteger();
+
+    public Path gameDir() {
+        return gameDir;
+    }
+
+    public Path modDir() {
+        return modDir;
+    }
+
+    public void select(Path gameDir, Path modDir) {
+        this.gameDir = gameDir;
+        this.modDir = modDir;
+    }
+
+    public boolean ready() {
+        return gameDir != null && modDir != null;
+    }
+
+    /** Кладёт план в ожидание подтверждения и возвращает его идентификатор. */
+    public String remember(ChangeSet changeSet) {
+        String id = "plan-" + planCounter.incrementAndGet();
+        plans.put(id, changeSet);
+        return id;
+    }
+
+    public ChangeSet plan(String id) {
+        return plans.get(id);
+    }
+
+    public void forget(String id) {
+        plans.remove(id);
+    }
+}

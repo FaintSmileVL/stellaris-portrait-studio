@@ -1,0 +1,17 @@
+mammalians = {
+	species_class = MAM
+
+	portraits = {
+		"mam1"
+		"mam4"
+	}
+
+	conditional_portraits = {
+		randomizable = {
+			host_has_dlc = "Leviathans Story Pack"
+		}
+		portraits = {
+			"mam9"
+		}
+	}
+}

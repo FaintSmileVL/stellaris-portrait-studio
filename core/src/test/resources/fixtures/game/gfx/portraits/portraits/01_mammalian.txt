@@ -1,0 +1,20 @@
+portraits = {
+	mam1 = {	entity = "portrait_mammalian_01_entity" clothes_selector = "no_texture" }
+	mam4_f = {	entity = "portrait_mammalian_04_entity" }
+	mam4_m = {	entity = "portrait_mammalian_04_entity" }
+	mam9 = {	entity = "portrait_mammalian_09_entity" }
+}
+portrait_groups = {
+	mam4 = {
+		default = mam4_f
+		game_setup = { #комментарий с { скобкой
+			add = {
+				trigger = { ruler = { gender = female } }
+				portraits = {
+					mam4_f
+				}
+			}
+		}
+		species = { add = { portraits = { mam4_f mam4_m } } }
+	}
+}

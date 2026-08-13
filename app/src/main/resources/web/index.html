@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Stellaris Portrait Studio</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+    <h1>Stellaris Portrait Studio</h1>
+    <div class="selection" id="selection"></div>
+    <select id="lang" title="Language">
+        <option value="en">English</option>
+        <option value="ru">Русский</option>
+    </select>
+</header>
+
+<nav id="tabs">
+    <button data-tab="setup" class="active" data-i18n="tab.setup">Setup</button>
+    <button data-tab="coverage" data-i18n="tab.coverage">Coverage</button>
+    <button data-tab="issues" data-i18n="tab.issues">Issues</button>
+    <button data-tab="import" data-i18n="tab.import">Import</button>
+</nav>
+
+<main>
+    <section id="setup" class="tab active">
+        <h2 data-i18n="setup.game">Game</h2>
+        <div id="games" class="cards"></div>
+        <h2 data-i18n="setup.mod">Mod</h2>
+        <div id="mods" class="cards"></div>
+        <h2 data-i18n="setup.manual">Pick a folder manually</h2>
+        <div id="browser" class="browser"></div>
+    </section>
+
+    <section id="coverage" class="tab">
+        <div class="toolbar">
+            <span id="coverage-total" class="total"></span>
+            <button id="refresh-audit" data-i18n="action.refresh">Refresh</button>
+        </div>
+        <table id="coverage-table">
+            <thead>
+            <tr>
+                <th data-i18n="col.set">Set</th>
+                <th data-i18n="col.class">Class</th>
+                <th data-i18n="col.covered">Covered</th>
+                <th data-i18n="col.missing">Uncovered slots</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </section>
+
+    <section id="issues" class="tab">
+        <div class="toolbar">
+            <button id="scan-duplicates" data-i18n="action.duplicates">Scan for duplicate images</button>
+            <button id="fix-overrides" class="primary" data-i18n="action.fixOverrides">Fix vanilla overrides</button>
+        </div>
+        <div id="issue-list"></div>
+    </section>
+
+    <section id="import" class="tab">
+        <p class="hint" data-i18n="import.hint">Turn a folder of images into a portrait set that
+            takes over a vanilla slot.</p>
+        <label data-i18n="import.folder">Folder with images</label>
+        <input id="import-from" placeholder="D:\art\my-portraits">
+        <label data-i18n="import.name">Set name</label>
+        <input id="import-name" placeholder="mam_neko">
+        <label data-i18n="import.slot">Vanilla slot to take over</label>
+        <input id="import-slot" list="slot-list" placeholder="mam9">
+        <datalist id="slot-list"></datalist>
+        <button id="import-plan" class="primary" data-i18n="action.preview">Preview</button>
+    </section>
+</main>
+
+<div id="slot-panel" class="panel hidden">
+    <div class="panel-head">
+        <h2 id="slot-title"></h2>
+        <button class="close" data-close="slot-panel">✕</button>
+    </div>
+    <div id="slot-body" class="grid"></div>
+</div>
+
+<div id="plan-panel" class="panel hidden">
+    <div class="panel-head">
+        <h2 id="plan-title"></h2>
+        <button class="close" data-close="plan-panel">✕</button>
+    </div>
+    <div id="plan-body"></div>
+    <div class="panel-foot">
+        <button id="plan-apply" class="primary" data-i18n="action.apply">Apply</button>
+        <span id="plan-status"></span>
+    </div>
+</div>
+
+<div id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+portraits = {
+	anime_00 = { texturefile = "gfx/models/portraits/anime/anime_00.png"   }
+	anime_01 = { texturefile = "gfx/models/portraits/anime/anime_01.png"   }
+	mam9 = { texturefile = "gfx/models/portraits/anime/anime_00.png"   }
+	anime_missing = { texturefile = "gfx/models/portraits/anime/nope.png"   }
+}
+portrait_groups = {
+	mam1 = {
+		default = anime_00
+		species = { add = { portraits = { anime_00 anime_01 } } }
+	}
+	mam4 = {
+		default = anime_01
+		species = { set = { portraits = { anime_01 ghost_portrait } } }
+	}
+}

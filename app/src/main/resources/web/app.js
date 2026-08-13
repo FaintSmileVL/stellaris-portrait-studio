@@ -1,0 +1,385 @@
+'use strict';
+
+const TOKEN = new URLSearchParams(location.search).get('token') || '';
+
+const I18N = {
+    en: {
+        'tab.setup': 'Setup', 'tab.coverage': 'Coverage', 'tab.issues': 'Issues', 'tab.import': 'Import',
+        'setup.game': 'Game', 'setup.mod': 'Mod', 'setup.manual': 'Pick a folder manually',
+        'col.set': 'Set', 'col.class': 'Class', 'col.covered': 'Covered', 'col.missing': 'Uncovered slots',
+        'action.refresh': 'Refresh', 'action.duplicates': 'Scan for duplicate images',
+        'action.fixOverrides': 'Fix vanilla overrides', 'action.preview': 'Preview',
+        'action.apply': 'Apply', 'action.fill': 'Distribute',
+        'import.hint': 'Turn a folder of images into a portrait set that takes over a vanilla slot.',
+        'import.folder': 'Folder with images', 'import.name': 'Set name', 'import.slot': 'Vanilla slot to take over',
+        'sel.none': 'Nothing selected', 'sel.game': 'Game', 'sel.mod': 'Mod',
+        'slots.covered': 'covered by your mod', 'slot.empty': 'This slot shows vanilla portraits.',
+        'plan.nothing': 'Nothing to change.', 'plan.applied': 'Applied. Files written: ',
+        'plan.backup': 'Backup: ', 'issues.none': 'No problems found.',
+        'dup.scanning': 'Reading images, this takes a while on big mods…',
+        'type.BROKEN_TEXTURE': 'Missing image files',
+        'desc.BROKEN_TEXTURE': 'A texturefile points at a file that is not there. The portrait will not render.',
+        'type.TEXTURE_OVER_ENTITY': 'Texture over a 3D portrait',
+        'desc.TEXTURE_OVER_ENTITY': 'These vanilla portraits are defined by an entity (a 3D model). Adding a texturefile does not replace them — the model wins. Only a portrait_group under the same name overrides it.',
+        'type.VANILLA_PREVIEW': 'Vanilla preview',
+        'desc.VANILLA_PREVIEW': 'The vanilla default of this group still points at a vanilla portrait, so the empire creation screen shows vanilla even though clicking picks yours.',
+        'type.ADD_INSTEAD_OF_SET': 'add instead of set',
+        'desc.ADD_INSTEAD_OF_SET': 'Portrait groups merge instead of replacing. With add the vanilla portraits stay in the list; set clears them first.',
+        'type.DANGLING_REFERENCE': 'References to nothing',
+        'desc.DANGLING_REFERENCE': 'A group lists a portrait that exists neither in your mod nor in the game.',
+        'type.ORPHAN_GROUP': 'Groups outside any slot',
+        'desc.ORPHAN_GROUP': 'Not an error if a script calls the name directly (portrait = name), which is how prescripted empires work.',
+        'type.DUPLICATE_IMAGE': 'Duplicate images',
+        'desc.DUPLICATE_IMAGE': 'Different portrait names point at byte-identical pictures, so two slots show the same face.'
+    },
+    ru: {
+        'tab.setup': 'Настройка', 'tab.coverage': 'Покрытие', 'tab.issues': 'Проблемы', 'tab.import': 'Импорт',
+        'setup.game': 'Игра', 'setup.mod': 'Мод', 'setup.manual': 'Выбрать папку вручную',
+        'col.set': 'Набор', 'col.class': 'Класс', 'col.covered': 'Закрыто', 'col.missing': 'Незакрытые слоты',
+        'action.refresh': 'Обновить', 'action.duplicates': 'Искать дубликаты картинок',
+        'action.fixOverrides': 'Починить ванильные подмены', 'action.preview': 'Предпросмотр',
+        'action.apply': 'Применить', 'action.fill': 'Раздать',
+        'import.hint': 'Превратить папку с картинками в набор портретов, который перехватывает ванильный слот.',
+        'import.folder': 'Папка с картинками', 'import.name': 'Имя набора', 'import.slot': 'Ванильный слот',
+        'sel.none': 'Ничего не выбрано', 'sel.game': 'Игра', 'sel.mod': 'Мод',
+        'slots.covered': 'закрыто модом', 'slot.empty': 'Этот слот показывает ванильные портреты.',
+        'plan.nothing': 'Менять нечего.', 'plan.applied': 'Готово. Файлов записано: ',
+        'plan.backup': 'Бэкап: ', 'issues.none': 'Проблем не найдено.',
+        'dup.scanning': 'Читаю картинки, на большом моде это небыстро…',
+        'type.BROKEN_TEXTURE': 'Ссылки на отсутствующие картинки',
+        'desc.BROKEN_TEXTURE': 'texturefile указывает на файл, которого нет. Портрет не отрисуется.',
+        'type.TEXTURE_OVER_ENTITY': 'Текстура поверх 3D-портрета',
+        'desc.TEXTURE_OVER_ENTITY': 'Эти ванильные портреты заданы моделью (entity). Дописанный texturefile их не заменит — побеждает модель. Перебивает только portrait_group с тем же именем.',
+        'type.VANILLA_PREVIEW': 'Ванильное превью',
+        'desc.VANILLA_PREVIEW': 'Ванильный default группы всё ещё ведёт на ванильный портрет: в окне создания империи видна ваниль, хотя по клику выбирается ваш портрет.',
+        'type.ADD_INSTEAD_OF_SET': 'add вместо set',
+        'desc.ADD_INSTEAD_OF_SET': 'Группы портретов сливаются, а не заменяются. С add ванильные портреты остаются в списке; set сначала очищает его.',
+        'type.DANGLING_REFERENCE': 'Ссылки в никуда',
+        'desc.DANGLING_REFERENCE': 'Группа перечисляет портрет, которого нет ни в моде, ни в игре.',
+        'type.ORPHAN_GROUP': 'Группы вне слотов',
+        'desc.ORPHAN_GROUP': 'Не ошибка, если имя зовут напрямую из скрипта (portrait = имя) — так устроены прескриптованные империи.',
+        'type.DUPLICATE_IMAGE': 'Одинаковые картинки',
+        'desc.DUPLICATE_IMAGE': 'Разные имена портретов ведут на побайтово одинаковые картинки, поэтому два слота показывают одно лицо.'
+    }
+};
+
+const state = {
+    lang: localStorage.getItem('sps-lang') || 'en',
+    game: null,
+    mod: null,
+    audit: null,
+    planId: null
+};
+
+const t = key => (I18N[state.lang][key] || I18N.en[key] || key);
+const $ = sel => document.querySelector(sel);
+
+async function api(path, params) {
+    const query = new URLSearchParams(params || {});
+    const response = await fetch('/api/' + path + (query.toString() ? '?' + query : ''),
+        {headers: {'X-SPS-Token': TOKEN}});
+    const data = await response.json();
+    if (data.error) {
+        toast(data.error);
+        throw new Error(data.error);
+    }
+    return data;
+}
+
+function toast(message) {
+    const el = $('#toast');
+    el.textContent = message;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function applyLanguage() {
+    document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+    renderSelection();
+    if (state.audit) {
+        renderCoverage();
+        renderIssues(state.audit.issues);
+    }
+}
+
+function renderSelection() {
+    const box = $('#selection');
+    if (!state.game || !state.mod) {
+        box.textContent = t('sel.none');
+        return;
+    }
+    box.innerHTML = `${t('sel.game')}: <b>${state.game.version || ''}</b> · ${t('sel.mod')}: <b>${state.mod.name}</b>`;
+}
+
+/* ---------- Setup ---------- */
+
+async function loadSetup() {
+    const found = await api('locate');
+    const games = $('#games');
+    games.innerHTML = '';
+    found.games.forEach(game => games.append(card(game.path, game.version || '', () => selectGame(game))));
+    if (found.games.length === 1) {
+        selectGame(found.games[0], true);
+    }
+
+    const mods = $('#mods');
+    mods.innerHTML = '';
+    found.mods.forEach(mod => {
+        const meta = [mod.supported || '?', mod.workshop ? 'workshop' : 'local'].join(' · ');
+        mods.append(card(mod.name, meta + '\n' + mod.path, () => selectMod(mod)));
+    });
+    browse('');
+}
+
+function card(title, meta, onClick) {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `<div class="name"></div><div class="meta"></div>`;
+    el.querySelector('.name').textContent = title;
+    el.querySelector('.meta').textContent = meta;
+    el.onclick = () => {
+        el.parentElement.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+        el.classList.add('selected');
+        onClick();
+    };
+    return el;
+}
+
+function selectGame(game, silent) {
+    state.game = game;
+    renderSelection();
+    if (!silent) {
+        toast(game.path);
+    }
+    trySelect();
+}
+
+function selectMod(mod) {
+    state.mod = mod;
+    renderSelection();
+    trySelect();
+}
+
+async function trySelect() {
+    if (!state.game || !state.mod) {
+        return;
+    }
+    await api('select', {game: state.game.path, mod: state.mod.path});
+    await refreshAudit();
+    await loadSlotList();
+    switchTab('coverage');
+}
+
+async function browse(path) {
+    const listing = await api('browse', {path: path || ''});
+    const box = $('#browser');
+    box.innerHTML = `<div class="path">${listing.path || '/'}</div><ul></ul>`;
+    const list = box.querySelector('ul');
+    if (listing.parent !== null && listing.path) {
+        list.append(entry('..', () => browse(listing.parent)));
+    }
+    listing.dirs.forEach(dir => {
+        const item = entry(dir.name, () => browse(dir.path));
+        if (dir.isMod) {
+            item.classList.add('is-mod');
+            item.onclick = () => selectMod({name: dir.name, path: dir.path});
+        }
+        list.append(item);
+    });
+}
+
+function entry(text, onClick) {
+    const li = document.createElement('li');
+    li.textContent = text;
+    li.onclick = onClick;
+    return li;
+}
+
+/* ---------- Coverage ---------- */
+
+async function refreshAudit() {
+    state.audit = await api('audit');
+    renderCoverage();
+    renderIssues(state.audit.issues);
+}
+
+function renderCoverage() {
+    const report = state.audit;
+    $('#coverage-total').textContent = `${report.covered} / ${report.total} ${t('slots.covered')}`;
+    const body = $('#coverage-table tbody');
+    body.innerHTML = '';
+    report.coverage.forEach(set => {
+        const share = set.total ? set.covered / set.total : 0;
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${set.set}</td>
+            <td>${set.class}</td>
+            <td><span class="bar ${share === 1 ? '' : share === 0 ? 'empty' : 'partial'}">
+                <span style="width:${Math.round(share * 100)}%"></span></span> ${set.covered}/${set.total}</td>
+            <td class="missing">${set.missing.join(' ')}</td>
+            <td></td>`;
+        const fill = document.createElement('button');
+        fill.className = 'small';
+        fill.textContent = t('action.fill');
+        fill.onclick = () => planFill(set.set);
+        row.lastElementChild.append(fill);
+        row.querySelector('td').onclick = () => openSlots(set);
+        body.append(row);
+    });
+}
+
+async function openSlots(set) {
+    const panel = $('#slot-panel');
+    $('#slot-title').textContent = `${set.set} — ${set.class}`;
+    const body = $('#slot-body');
+    body.innerHTML = '';
+    panel.classList.remove('hidden');
+
+    const detail = await api('set', {name: set.set});
+    detail.slots.forEach(slot => {
+        const block = document.createElement('div');
+        block.innerHTML = `<h3>${slot.name}${slot.covered ? ` — ${slot.count}` : ' — ' + t('slot.empty')}</h3>`;
+        const grid = document.createElement('div');
+        grid.className = 'grid';
+        slot.portraits.forEach(portrait => {
+            const figure = document.createElement('figure');
+            const img = document.createElement('img');
+            img.loading = 'lazy';
+            img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(portrait.path)}`;
+            const caption = document.createElement('figcaption');
+            caption.textContent = portrait.name;
+            figure.append(img, caption);
+            grid.append(figure);
+        });
+        block.append(grid);
+        body.append(block);
+    });
+}
+
+/* ---------- Issues ---------- */
+
+function renderIssues(issues) {
+    const box = $('#issue-list');
+    box.innerHTML = '';
+    if (!issues || !issues.length) {
+        box.innerHTML = `<p class="hint">${t('issues.none')}</p>`;
+        return;
+    }
+    const byType = {};
+    issues.forEach(issue => (byType[issue.type] = byType[issue.type] || []).push(issue));
+    Object.keys(byType).forEach(type => {
+        const group = byType[type];
+        const block = document.createElement('div');
+        block.className = 'issue ' + (type === 'ORPHAN_GROUP' ? 'info' : group[0].fixable ? 'blocking' : '');
+        const items = group.slice(0, 60)
+            .map(issue => issue.subject + (issue.detail ? ' → ' + issue.detail : '')).join('\n');
+        block.innerHTML = `<h3>${t('type.' + type)} — ${group.length}</h3>
+                           <p>${t('desc.' + type)}</p>
+                           <div class="items">${items.replace(/\n/g, '<br>')}</div>`;
+        box.append(block);
+    });
+}
+
+/* ---------- Plans ---------- */
+
+async function planFill(set) {
+    showPlan(await api('plan/fill', {set: set}));
+}
+
+async function planFix() {
+    showPlan(await api('plan/fix'));
+}
+
+async function planImport() {
+    showPlan(await api('plan/import', {
+        from: $('#import-from').value.trim(),
+        name: $('#import-name').value.trim(),
+        slot: $('#import-slot').value.trim()
+    }));
+}
+
+function showPlan(plan) {
+    state.planId = plan.id;
+    $('#plan-title').textContent = plan.title;
+    const body = $('#plan-body');
+    body.innerHTML = '';
+    plan.notes.forEach(note => {
+        const line = document.createElement('div');
+        line.className = 'note';
+        line.textContent = note;
+        body.append(line);
+    });
+    if (!plan.changes.length) {
+        body.insertAdjacentHTML('beforeend', `<p class="hint">${t('plan.nothing')}</p>`);
+    }
+    plan.changes.forEach(change => {
+        const line = document.createElement('div');
+        line.className = 'change';
+        line.innerHTML = `<span class="${change.exists ? 'over' : 'new'}">${change.kind}</span> ${change.target}`;
+        body.append(line);
+        if (change.kind === 'WRITE_TEXT') {
+            const pre = document.createElement('pre');
+            pre.className = 'preview';
+            pre.textContent = change.preview;
+            body.append(pre);
+        }
+    });
+    $('#plan-status').textContent = '';
+    $('#plan-apply').disabled = !plan.id;
+    $('#plan-panel').classList.remove('hidden');
+}
+
+async function applyPlan() {
+    if (!state.planId) {
+        return;
+    }
+    const result = await api('apply', {id: state.planId});
+    $('#plan-status').textContent = t('plan.applied') + result.written
+        + (result.backup ? ' · ' + t('plan.backup') + result.backup : '');
+    state.planId = null;
+    $('#plan-apply').disabled = true;
+    await refreshAudit();
+}
+
+async function loadSlotList() {
+    const data = await api('sets');
+    const list = $('#slot-list');
+    list.innerHTML = '';
+    data.sets.forEach(set => {
+        const option = document.createElement('option');
+        option.value = set.name;
+        option.textContent = `${set.name} (${set.class}, ${set.slots})`;
+        list.append(option);
+    });
+}
+
+/* ---------- Wiring ---------- */
+
+function switchTab(name) {
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === name));
+}
+
+document.querySelectorAll('nav button').forEach(button =>
+    button.onclick = () => switchTab(button.dataset.tab));
+document.querySelectorAll('[data-close]').forEach(button =>
+    button.onclick = () => $('#' + button.dataset.close).classList.add('hidden'));
+
+$('#lang').value = state.lang;
+$('#lang').onchange = event => {
+    state.lang = event.target.value;
+    localStorage.setItem('sps-lang', state.lang);
+    applyLanguage();
+};
+$('#refresh-audit').onclick = refreshAudit;
+$('#fix-overrides').onclick = planFix;
+$('#import-plan').onclick = planImport;
+$('#plan-apply').onclick = applyPlan;
+$('#scan-duplicates').onclick = async () => {
+    toast(t('dup.scanning'));
+    const data = await api('duplicates');
+    renderIssues((state.audit ? state.audit.issues : []).concat(data.issues));
+};
+
+applyLanguage();
+loadSetup().catch(error => toast(String(error)));
