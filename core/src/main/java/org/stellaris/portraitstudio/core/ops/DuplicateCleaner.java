@@ -193,15 +193,30 @@ public class DuplicateCleaner {
     /**
      * Убирает имя из списков групп. В default его нельзя просто стереть — группа осталась бы без
      * портрета по умолчанию, поэтому туда встаёт оставшаяся из пары картинка.
+     * <p>
+     * Правятся только строки с этим именем: чужие файлы мы не переформатируем, иначе в правку
+     * попал бы весь мод из-за одних лишь хвостовых пробелов.
      */
     static String removeMentions(String text, String name, String replacement) {
-        String quoted = Pattern.quote(name);
-        String result = text.replaceAll("(?m)(default\\s*=\\s*)" + quoted + "\\b",
-                "$1" + Matcher.quoteReplacement(replacement));
-        result = result.replaceAll("\\b" + quoted + "\\b[ \\t]*", "");
-        // после удаления имени в списке остаются двойные пробелы и пустые строки
-        result = result.replaceAll("(?m)[ \\t]+$", "");
-        return result.replaceAll("(?m)^[ \\t]*\\n(?=[ \\t]*\\n)", "");
+        Pattern mention = Pattern.compile("\\b" + Pattern.quote(name) + "\\b");
+        if (!mention.matcher(text).find()) {
+            return text;
+        }
+        List<String> lines = new ArrayList<>();
+        for (String line : text.split("\n", -1)) {
+            if (!mention.matcher(line).find()) {
+                lines.add(line);
+                continue;
+            }
+            String updated = line.replaceAll("(default\\s*=\\s*)" + Pattern.quote(name) + "\\b",
+                    "$1" + Matcher.quoteReplacement(replacement));
+            updated = updated.replaceAll("\\b" + Pattern.quote(name) + "\\b[ \\t]*", "");
+            if (updated.trim().isEmpty() && !line.trim().isEmpty()) {
+                continue;                                // в строке не осталось ничего, кроме отступа
+            }
+            lines.add(updated.replaceAll("[ \\t]+$", ""));
+        }
+        return String.join("\n", lines);
     }
 
     private static int closingBrace(String text, int openAt) {

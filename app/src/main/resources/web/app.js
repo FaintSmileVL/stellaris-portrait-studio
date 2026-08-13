@@ -195,8 +195,14 @@ const I18N = {
     }
 };
 
+/** Язык, на котором говорит браузер: до ответа сервера это лучшая догадка о языке пользователя. */
+function browserLanguage() {
+    const wanted = (navigator.languages || [navigator.language || '']).map(code => code.slice(0, 2));
+    return wanted.find(code => I18N[code]) || 'en';
+}
+
 const state = {
-    lang: localStorage.getItem('sps-lang') || 'en',
+    lang: localStorage.getItem('sps-lang') || browserLanguage(),
     showWorkshop: localStorage.getItem('sps-workshop') === '1',
     companions: JSON.parse(localStorage.getItem('sps-companions') || '[]'),
     found: null,
@@ -276,6 +282,13 @@ function nameOfMod(path) {
 async function loadSetup() {
     state.found = await api('locate');
     $('#app-version').textContent = state.found.appVersion;
+    // язык системы важнее языка браузера, но выбор пользователя важнее обоих
+    if (!localStorage.getItem('sps-lang') && I18N[state.found.systemLang]
+            && state.found.systemLang !== state.lang) {
+        state.lang = state.found.systemLang;
+        $('#lang').value = state.lang;
+        applyLanguage();
+    }
     const games = $('#games');
     games.innerHTML = '';
     state.found.games.forEach(game =>

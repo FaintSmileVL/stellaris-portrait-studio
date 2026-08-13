@@ -6,6 +6,7 @@ import org.stellaris.portraitstudio.core.audit.Auditor;
 import org.stellaris.portraitstudio.core.audit.Issue;
 import org.stellaris.portraitstudio.core.img.Images;
 import org.stellaris.portraitstudio.core.ops.Applier;
+import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 
@@ -17,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -78,6 +80,19 @@ class DuplicateCleanerTest {
 
         // имя зовёт скрипт: серию не переименовываем целиком, дырка меньшее зло
         assertTrue(rules().contains("neko_02"), rules());
+    }
+
+    @Test
+    void leavesUntouchedFilesOutOfThePlan() throws IOException {
+        modWithACopy();
+        // чужой файл с хвостовыми пробелами: раньше он попадал в правку из-за одного лишь причёсывания
+        Path other = mod.resolve(PortraitScanner.PORTRAITS_DIR).resolve("70_other.txt");
+        Files.writeString(other, "portraits = {\n\tcat_00 = { texturefile = \"gfx/cat.png\" }   \n}\n");
+
+        ChangeSet plan = plan();
+
+        List<Path> touched = plan.changes().stream().map(Change::target).collect(Collectors.toList());
+        assertFalse(touched.contains(other), "в правку попал файл, которого чистка не касается: " + touched);
     }
 
     @Test

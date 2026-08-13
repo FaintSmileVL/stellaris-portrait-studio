@@ -150,6 +150,8 @@ public class Api {
                 .raw("workshopMods", Json.array(describe(GameLocator.findWorkshopMods())))
                 .field("localModsDir", GameLocator.localModsDir().toString())
                 .field("appVersion", Version.current())
+                // язык системы: страница про него не знает, у браузера свои настройки
+                .field("systemLang", java.util.Locale.getDefault().getLanguage())
                 .end());
     }
 
