@@ -47,6 +47,29 @@ public class Images {
         return images;
     }
 
+    /** Размеры картинки из заголовка: раскодировать её целиком ради двух чисел незачем. */
+    public static int[] sizeOf(Path file) throws IOException {
+        try (javax.imageio.stream.ImageInputStream stream =
+                     ImageIO.createImageInputStream(file.toFile())) {
+            java.util.Iterator<javax.imageio.ImageReader> readers = ImageIO.getImageReaders(stream);
+            if (!readers.hasNext()) {
+                throw new IOException("Формат не распознан: " + file);
+            }
+            javax.imageio.ImageReader reader = readers.next();
+            try {
+                reader.setInput(stream);
+                return new int[]{reader.getWidth(0), reader.getHeight(0)};
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    /** Какой станет ширина, когда картинку приведут к нужной высоте. */
+    public static int widthAtHeight(int width, int height, int wantedHeight) {
+        return height <= 0 ? width : (int) Math.round(width * (double) wantedHeight / height);
+    }
+
     public static BufferedImage read(Path file) throws IOException {
         BufferedImage image = ImageIO.read(file.toFile());
         if (image == null) {

@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -76,6 +77,19 @@ class ApplierTest {
         BufferedImage written = Images.read(target);
         assertEquals(Images.PORTRAIT_HEIGHT, written.getHeight());
         assertEquals(190, written.getWidth());
+    }
+
+    @Test
+    void readsSizeWithoutDecodingAndTellsWhatItWillBecome() throws IOException {
+        Path source = mod.resolve("wide.png");
+        Images.writePng(new BufferedImage(1000, 500, BufferedImage.TYPE_INT_ARGB), source);
+
+        assertArrayEquals(new int[]{1000, 500}, Images.sizeOf(source));
+        // портрет приводится к высоте 380, и по этой ширине видно, каким он станет в игре
+        assertEquals(760, Images.widthAtHeight(1000, 500, Images.PORTRAIT_HEIGHT));
+        assertEquals(Images.PORTRAIT_HEIGHT,
+                Images.scaleToHeight(Images.read(source), Images.PORTRAIT_HEIGHT).getHeight());
+        assertEquals(760, Images.scaleToHeight(Images.read(source), Images.PORTRAIT_HEIGHT).getWidth());
     }
 
     @Test

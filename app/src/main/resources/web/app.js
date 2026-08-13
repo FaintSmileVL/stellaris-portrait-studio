@@ -858,7 +858,7 @@ function showPlan(plan) {
     const pictures = plan.changes.filter(change => change.kind === 'WRITE_IMAGE' && change.source);
     if (pictures.length && pictures.length <= PLAN_PREVIEW_LIMIT) {
         const grid = document.createElement('div');
-        grid.className = 'grid';
+        grid.className = 'grid sized';
         pictures.forEach(change => {
             const figure = document.createElement('figure');
             const img = document.createElement('img');
@@ -866,9 +866,21 @@ function showPlan(plan) {
             img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(change.source)}`;
             img.onmouseenter = () => showZoom(img, change.source);
             img.onmouseleave = hideZoom;
+            if (change.size) {
+                // ширину держим в пропорции будущего портрета: слишком узкие и слишком широкие
+                // картинки видно сразу, ещё до записи в мод
+                img.style.width = Math.round(150 * change.size.targetWidth / change.size.targetHeight) + 'px';
+            }
             const caption = document.createElement('figcaption');
             caption.textContent = change.target.split(/[\\/]/).pop();
             figure.append(img, caption);
+            if (change.size) {
+                const size = document.createElement('figcaption');
+                size.className = 'size';
+                size.textContent = `${change.size.width}×${change.size.height}`
+                    + ` → ${change.size.targetWidth}×${change.size.targetHeight}`;
+                figure.append(size);
+            }
             grid.append(figure);
         });
         body.append(grid);

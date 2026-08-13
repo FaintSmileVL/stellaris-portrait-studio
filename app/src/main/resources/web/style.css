@@ -242,6 +242,11 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
 .grid img { width: 100%; height: 150px; object-fit: contain; background: var(--panel-2); border-radius: 4px; }
 .grid figcaption { font-size: 11px; color: var(--muted); word-break: break-all; }
 
+/* Превью в пропорциях будущего портрета: высота у всех одна, ширина — какой она станет в игре. */
+.grid.sized { grid-template-columns: repeat(auto-fill, minmax(150px, max-content)); align-items: end; }
+.grid.sized img { width: auto; max-width: 100%; height: 150px; }
+.grid.sized .size { font-family: Consolas, monospace; }
+
 /* Сетка выбора картинок для импорта. */
 .grid.pickable { user-select: none; }
 .grid.pickable figure { cursor: pointer; border: 1px solid transparent; border-radius: 5px; padding: 3px; }

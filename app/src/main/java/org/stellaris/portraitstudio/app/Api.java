@@ -604,6 +604,7 @@ public class Api {
                     // откуда возьмётся картинка: страница показывает её до записи в мод
                     .field("source", change.kind() == Change.Kind.WRITE_IMAGE && change.imageSource() != null
                             ? change.imageSource().toString() : null)
+                    .raw("size", sizes(change))
                     .end());
         }
         String id = plan.isEmpty() ? null : session.remember(plan);
@@ -613,6 +614,28 @@ public class Api {
                 .strings("notes", plan.notes())
                 .raw("changes", Json.array(changes))
                 .end());
+    }
+
+    /**
+     * Размеры картинки до и после приведения к высоте портрета. Сколько пикселей увидит игра —
+     * по имени файла не угадать, а из плана это единственное место, где ещё можно передумать.
+     */
+    private static String sizes(Change change) {
+        if (change.kind() != Change.Kind.WRITE_IMAGE || change.imageSource() == null) {
+            return "null";
+        }
+        try {
+            int[] source = Images.sizeOf(change.imageSource());
+            int height = change.imageHeight() > 0 ? change.imageHeight() : source[1];
+            return Json.object()
+                    .field("width", source[0])
+                    .field("height", source[1])
+                    .field("targetWidth", Images.widthAtHeight(source[0], source[1], height))
+                    .field("targetHeight", height)
+                    .end();
+        } catch (IOException e) {
+            return "null";                               // формат не прочитался — покажем без цифр
+        }
     }
 
     private static String shorten(String text) {
