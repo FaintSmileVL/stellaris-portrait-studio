@@ -15,7 +15,9 @@ const I18N = {
         'sel.also': 'with ',
         'col.set': 'Set', 'col.class': 'Class', 'col.covered': 'Covered', 'col.missing': 'Uncovered slots',
         'action.refresh': 'Refresh', 'action.duplicates': 'Scan for duplicate images',
-        'action.fixOverrides': 'Fix vanilla overrides', 'action.preview': 'Preview',
+        'action.fixOverrides': 'Check vanilla overrides', 'action.preview': 'Preview',
+        'action.fixThis': 'Fix this', 'tip.fixThis': 'Build the change that repairs it, to look at before writing',
+        'fix.nothing': 'Vanilla overrides are all in place — nothing to change.',
         'action.apply': 'Apply', 'action.fill': 'Distribute', 'action.browse': 'Browse…',
         'action.backups': 'Undo a change', 'action.restore': 'Restore',
         'picker.title': 'Pick a folder', 'picker.choose': 'Use this folder',
@@ -35,6 +37,7 @@ const I18N = {
             + ' shift for a range, or drag a box over them.',
         'action.clearPicked': 'Take the whole folder',
         'tip.clearPicked': 'Drop the selection and import every image in the folder',
+        'tip.pagePrev': 'Previous page of the folder', 'tip.pageNext': 'Next page of the folder',
         'tip.tab.setup': 'Pick the game, the mod, and the mods loaded alongside it',
         'tip.tab.coverage': 'Which slot of every portrait set your mod covers',
         'tip.tab.issues': 'What the game will silently ignore in your mod',
@@ -45,8 +48,8 @@ const I18N = {
         'tip.duplicates': 'Hash every picture in the mod to find copies under different names.'
             + ' Minutes on a big mod, can be stopped',
         'tip.cancel': 'Stop reading pictures',
-        'tip.fixOverrides': 'Prepare overrides for vanilla portraits defined by a 3D model, which'
-            + ' a texturefile alone cannot replace',
+        'tip.fixOverrides': 'Look for vanilla portraits defined by a 3D model that a texturefile'
+            + ' cannot replace, and build the overrides for them',
         'tip.preview': 'Show what would change without writing anything',
         'tip.apply': 'Write the changes. Previous versions go to .sps-backup',
         'tip.fill': 'Spread the mod folders over every slot of this set',
@@ -105,7 +108,9 @@ const I18N = {
         'sel.also': 'вместе с ',
         'col.set': 'Набор', 'col.class': 'Класс', 'col.covered': 'Закрыто', 'col.missing': 'Незакрытые слоты',
         'action.refresh': 'Обновить', 'action.duplicates': 'Искать дубликаты картинок',
-        'action.fixOverrides': 'Починить ванильные подмены', 'action.preview': 'Предпросмотр',
+        'action.fixOverrides': 'Проверить ванильные подмены', 'action.preview': 'Предпросмотр',
+        'action.fixThis': 'Исправить', 'tip.fixThis': 'Собрать правку, которая это чинит, — сначала покажем, что изменится',
+        'fix.nothing': 'Ванильные подмены на месте — менять нечего.',
         'action.apply': 'Применить', 'action.fill': 'Раздать', 'action.browse': 'Обзор…',
         'action.backups': 'Откатить правку', 'action.restore': 'Вернуть',
         'picker.title': 'Выбор папки', 'picker.choose': 'Выбрать эту папку',
@@ -125,6 +130,7 @@ const I18N = {
             + ' shift берёт подряд, можно обвести рамкой.',
         'action.clearPicked': 'Взять всю папку',
         'tip.clearPicked': 'Снять выделение и импортировать все картинки папки',
+        'tip.pagePrev': 'Предыдущая страница папки', 'tip.pageNext': 'Следующая страница папки',
         'tip.tab.setup': 'Выбор игры, мода и модов, которые грузятся вместе с ним',
         'tip.tab.coverage': 'Какие слоты наборов портретов закрыты вашим модом',
         'tip.tab.issues': 'То, что игра молча пропустит в вашем моде',
@@ -135,8 +141,8 @@ const I18N = {
         'tip.duplicates': 'Прочитать все картинки мода и найти копии под разными именами.'
             + ' На большом моде это минуты, можно прервать',
         'tip.cancel': 'Прервать чтение картинок',
-        'tip.fixOverrides': 'Подготовить подмену ванильных портретов, заданных 3D-моделью:'
-            + ' одного texturefile для них мало',
+        'tip.fixOverrides': 'Поискать ванильные портреты-модели, которые texturefile не заменит,'
+            + ' и собрать для них подмену',
         'tip.preview': 'Показать, что изменится, ничего не записывая',
         'tip.apply': 'Записать изменения. Прежние версии уйдут в .sps-backup',
         'tip.fill': 'Разложить папки мода по всем слотам этого набора',
@@ -194,6 +200,8 @@ const state = {
     pickedSlots: [],
     picked: [],
     lastPicked: -1,
+    importOffset: 0,
+    importTotal: 0,
     game: null,
     mod: null,
     audit: null,
@@ -538,6 +546,12 @@ function renderSlotSelection() {
 
 /* ---------- Issues ---------- */
 
+/** Что утилита умеет собрать сама — кнопка появляется прямо у проблемы, а не отдельно в панели. */
+const FIXES = {
+    TEXTURE_OVER_ENTITY: () => planFix(),
+    VANILLA_PREVIEW: () => planFix()
+};
+
 /** Цвет и порядок задаёт серьёзность: ошибка — не работает, предупреждение — работает не так. */
 const SEVERITY = {ERROR: {order: 0, css: 'error'}, WARNING: {order: 1, css: 'warn'},
     INFO: {order: 2, css: 'info'}};
@@ -562,6 +576,14 @@ function renderIssues(issues) {
         block.className = 'issue ' + kind.css;
         block.innerHTML = `<h3><span class="badge">${t('severity.' + kind.css)}</span>`
             + `${t('type.' + type)} — ${group.length}</h3><p>${t('desc.' + type)}</p>`;
+        if (FIXES[type]) {
+            const fix = document.createElement('button');
+            fix.className = 'small primary';
+            fix.textContent = t('action.fixThis');
+            fix.title = t('tip.fixThis');
+            fix.onclick = () => FIXES[type]();
+            block.querySelector('h3').append(fix);
+        }
 
         const lines = group.slice(0, 60)
             .map(issue => issue.subject + (issue.detail ? ' → ' + issue.detail : ''));
@@ -669,8 +691,14 @@ async function planFill(set, slots) {
     showPlan(await api('plan/fill', {set: set, slots: (slots || []).join(',')}));
 }
 
+/** Пустой план не показываем панелью: раньше кнопка «чинила» и внешне не происходило ничего. */
 async function planFix() {
-    showPlan(await api('plan/fix'));
+    const plan = await api('plan/fix');
+    if (!plan.changes.length) {
+        toast(t('fix.nothing'));
+        return;
+    }
+    showPlan(plan);
 }
 
 async function planImport() {
@@ -682,32 +710,43 @@ async function planImport() {
     }));
 }
 
+/** Сколько картинок показываем за раз: папка портретов бывает и на несколько сотен файлов. */
+const PAGE_SIZE = 40;
+
 /** Что именно уедет в мод: до применения это единственный способ увидеть картинки. */
-async function showImportPreview(path) {
+async function showImportPreview(path, keepPicked) {
     const count = $('#import-count');
     const grid = $('#import-preview');
     grid.innerHTML = '';
     count.textContent = '';
-    state.picked = [];
+    if (!keepPicked) {
+        state.picked = [];
+        state.importOffset = 0;
+    }
     state.lastPicked = -1;
     if (!path) {
+        renderPages(0, 0);
         renderPickedCount();
         return;
     }
     let listing;
     try {
-        listing = await api('images', {path: path});
+        listing = await api('images', {path: path, offset: state.importOffset, limit: PAGE_SIZE});
     } catch (error) {
+        renderPages(0, 0);
         renderPickedCount();
         return;                                          // папки нет — сообщение уже показано
     }
+    state.importOffset = listing.offset;
+    state.importTotal = listing.total;
     if (!listing.total) {
         count.textContent = t('import.empty');
+        renderPages(0, 0);
         renderPickedCount();
         return;
     }
-    count.textContent = t('import.found') + listing.total
-        + (listing.images.length < listing.total ? t('import.shownPart') + listing.images.length : '');
+    count.textContent = t('import.found') + listing.total;
+    renderPages(listing.offset, listing.total);
     listing.images.forEach((image, index) => {
         const figure = document.createElement('figure');
         figure.dataset.name = image.name;
@@ -723,6 +762,22 @@ async function showImportPreview(path) {
         grid.append(figure);
     });
     renderPickedCount();
+}
+
+function renderPages(offset, total) {
+    const pages = Math.ceil(total / PAGE_SIZE);
+    const current = Math.floor(offset / PAGE_SIZE) + 1;
+    $('#page-label').textContent = pages > 1 ? `${current} / ${pages}` : '';
+    $('#page-prev').classList.toggle('hidden', pages < 2);
+    $('#page-next').classList.toggle('hidden', pages < 2);
+    $('#page-prev').disabled = offset === 0;
+    $('#page-next').disabled = offset + PAGE_SIZE >= total;
+}
+
+/** Страницу листаем, выделение переживает переход: выбирать можно из разных мест папки. */
+function turnPage(step) {
+    state.importOffset = Math.max(0, state.importOffset + step * PAGE_SIZE);
+    showImportPreview($('#import-from').value.trim(), true);
 }
 
 /* ---------- Выделение картинок ---------- */
@@ -758,10 +813,10 @@ function renderPicked() {
 }
 
 function renderPickedCount() {
-    const total = $('#import-preview').children.length;
+    const shown = $('#import-preview').children.length;
     $('#import-picked').textContent = state.picked.length
-        ? t('import.picked') + state.picked.length + ' / ' + total
-        : (total ? t('import.pickedAll') : '');
+        ? t('import.picked') + state.picked.length + ' / ' + state.importTotal
+        : (shown ? t('import.pickedAll') : '');
     $('#import-clear').classList.toggle('hidden', !state.picked.length);
 }
 
@@ -957,6 +1012,8 @@ $('#show-workshop').onchange = event => {
 $('#import-from').value = localStorage.getItem('sps-import-from') || '';
 $('#import-from').onchange = event => showImportPreview(event.target.value.trim());
 $('#import-preview').onmousedown = startRubberBand;
+$('#page-prev').onclick = () => turnPage(-1);
+$('#page-next').onclick = () => turnPage(1);
 $('#import-clear').onclick = () => {
     state.picked = [];
     state.lastPicked = -1;

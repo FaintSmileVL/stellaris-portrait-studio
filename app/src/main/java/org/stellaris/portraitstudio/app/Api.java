@@ -124,7 +124,7 @@ public class Api {
             case "restore":
                 return restore(query.get("stamp"));
             case "images":
-                return images(query.get("path"));
+                return images(query.get("path"), query.get("offset"), query.get("limit"));
             case "thumb":
                 return thumb(query.get("path"), query.get("size"));
             default:
@@ -626,7 +626,7 @@ public class Api {
      * Картинки папки, выбранной для импорта. Заодно эта папка становится единственной посторонней,
      * из которой разрешены миниатюры: иначе показать их было бы нельзя, а разрешать весь диск нельзя.
      */
-    private Response images(String rawPath) throws IOException {
+    private Response images(String rawPath, String rawOffset, String rawLimit) throws IOException {
         if (rawPath == null || rawPath.isEmpty()) {
             return Response.error("нужен путь к папке");
         }
@@ -637,8 +637,11 @@ public class Api {
         List<Path> files = Images.listImages(dir);
         session.openForImport(dir);
 
+        int limit = rawLimit == null ? PREVIEW_LIMIT : Math.max(1, Math.min(PREVIEW_LIMIT, Integer.parseInt(rawLimit)));
+        int offset = rawOffset == null ? 0 : Math.max(0, Integer.parseInt(rawOffset));
+        offset = offset >= files.size() ? 0 : offset;    // папка могла усохнуть между запросами
         List<String> shown = new ArrayList<>();
-        for (Path file : files.subList(0, Math.min(files.size(), PREVIEW_LIMIT))) {
+        for (Path file : files.subList(offset, Math.min(files.size(), offset + limit))) {
             shown.add(Json.object()
                     .field("name", file.getFileName().toString())
                     .field("path", file.toString())
@@ -647,6 +650,7 @@ public class Api {
         return Response.json(Json.object()
                 .field("path", dir.toString())
                 .field("total", files.size())
+                .field("offset", offset)
                 .raw("images", Json.array(shown))
                 .end());
     }

@@ -85,6 +85,7 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .browser li.is-mod { color: var(--accent); }
 
 .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+.toolbar .spacer { flex: 1; }
 .total { color: var(--muted); }
 
 button {
@@ -124,6 +125,7 @@ tr:hover td { background: var(--panel); }
 .issue.warn { border-left-color: var(--warn); }
 .issue.info { border-left-color: var(--muted); }
 .issue h3 { margin: 0 0 4px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.issue h3 button { margin-left: auto; }
 
 .badge {
     font-size: 11px;
