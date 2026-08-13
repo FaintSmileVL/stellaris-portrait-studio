@@ -121,6 +121,8 @@ function applyLanguage() {
 
 function renderSelection() {
     const box = $('#selection');
+    // откатывать нечего, пока не выбран мод: точки отката лежат внутри него
+    $('#show-backups').disabled = !state.mod;
     if (!state.game || !state.mod) {
         box.textContent = t('sel.none');
         return;

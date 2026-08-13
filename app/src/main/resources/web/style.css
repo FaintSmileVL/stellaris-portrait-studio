@@ -31,6 +31,7 @@ header {
 
 header h1 { font-size: 16px; margin: 0; font-weight: 600; }
 .version { color: var(--muted); font-size: 12px; }
+header button { flex: none; }
 .selection { color: var(--muted); font-size: 13px; flex: 1; }
 .selection b { color: var(--text); font-weight: 500; }
 

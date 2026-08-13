@@ -11,6 +11,8 @@
     <h1>Stellaris Portrait Studio</h1>
     <span id="app-version" class="version"></span>
     <div class="selection" id="selection"></div>
+    <!-- откат нужен из любой вкладки: правку применяют откуда угодно, а искать возврат негде -->
+    <button id="show-backups" class="small" data-i18n="action.backups" data-tip="tip.backups">Undo a change</button>
     <!-- заполняется из LANGS: список языков задан в одном месте, рядом с их файлами переводов -->
     <select id="lang" data-tip="tip.lang"></select>
 </header>
@@ -44,7 +46,6 @@
         <div class="toolbar">
             <span id="coverage-total" class="total"></span>
             <button id="refresh-audit" data-i18n="action.refresh" data-tip="tip.refresh">Refresh</button>
-            <button id="show-backups" data-i18n="action.backups" data-tip="tip.backups">Undo a change</button>
         </div>
         <table id="coverage-table">
             <thead>
