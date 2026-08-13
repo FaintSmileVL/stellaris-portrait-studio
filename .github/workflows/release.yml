@@ -2,6 +2,7 @@ name: build
 
 on:
   push:
+    branches: [master, main]                 # пока нет релизов, сборку проверяет каждый push
     tags: ['v*']
   workflow_dispatch:
   pull_request:
