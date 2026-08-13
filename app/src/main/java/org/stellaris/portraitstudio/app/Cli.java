@@ -124,7 +124,7 @@ public class Cli {
             if (issues.isEmpty()) {
                 continue;
             }
-            System.out.println("\n" + describe(type) + " — " + issues.size());
+            System.out.println("\n" + label(type.severity()) + " " + describe(type) + " — " + issues.size());
             for (Issue issue : issues) {
                 System.out.println("   " + issue.subject()
                         + (issue.detail() == null ? "" : " -> " + issue.detail()));
@@ -208,6 +208,18 @@ public class Cli {
         System.out.println("\nЗаписано файлов: " + result.written
                 + (result.backup == null ? "" : ", бэкап: " + result.backup));
         return 0;
+    }
+
+    /** Метка серьёзности: в консоли цвета нет, поэтому её приходится называть словом. */
+    private static String label(Issue.Severity severity) {
+        switch (severity) {
+            case ERROR:
+                return "[не работает]";
+            case WARNING:
+                return "[работает не так]";
+            default:
+                return "[так и задумано]";
+        }
     }
 
     private static String describe(Issue.Type type) {

@@ -89,6 +89,7 @@ const I18N = {
         'type.ORPHAN_GROUP': 'Groups nothing asks for',
         'desc.ORPHAN_GROUP': 'The name is not a slot, not a vanilla portrait, and no script mentions it. Usually a typo or a leftover after renaming: the game will never show this group.',
         'issues.show': 'Show the list',
+        'severity.error': 'breaks', 'severity.warn': 'works, but not as meant', 'severity.info': 'as intended',
         'type.DUPLICATE_IMAGE': 'Duplicate images',
         'desc.DUPLICATE_IMAGE': 'Different portrait names point at byte-identical pictures, so two slots show the same face.'
     },
@@ -178,6 +179,7 @@ const I18N = {
         'type.ORPHAN_GROUP': 'Группы, которые никто не зовёт',
         'desc.ORPHAN_GROUP': 'Имя не слот, не ванильный портрет, и ни один скрипт его не упоминает. Обычно это опечатка или остаток после переименования: игра такую группу не покажет.',
         'issues.show': 'Показать список',
+        'severity.error': 'не работает', 'severity.warn': 'работает не так', 'severity.info': 'так и задумано',
         'type.DUPLICATE_IMAGE': 'Одинаковые картинки',
         'desc.DUPLICATE_IMAGE': 'Разные имена портретов ведут на побайтово одинаковые картинки, поэтому два слота показывают одно лицо.'
     }
@@ -536,8 +538,9 @@ function renderSlotSelection() {
 
 /* ---------- Issues ---------- */
 
-/** Разбор того, что игра молча пропустит, — но эти два случая означают «работает как задумано». */
-const EXPECTED_TYPES = ['GROUP_OVERRIDES_VANILLA', 'GROUP_CALLED_BY_SCRIPT'];
+/** Цвет и порядок задаёт серьёзность: ошибка — не работает, предупреждение — работает не так. */
+const SEVERITY = {ERROR: {order: 0, css: 'error'}, WARNING: {order: 1, css: 'warn'},
+    INFO: {order: 2, css: 'info'}};
 /** Длинный список прячем под раскрывающийся заголовок: имён бывает под сотню. */
 const LIST_LIMIT = 8;
 
@@ -550,13 +553,15 @@ function renderIssues(issues) {
     }
     const byType = {};
     issues.forEach(issue => (byType[issue.type] = byType[issue.type] || []).push(issue));
-    const weight = type => (byType[type][0].fixable ? 0 : EXPECTED_TYPES.includes(type) ? 2 : 1);
-    Object.keys(byType).sort((a, b) => weight(a) - weight(b)).forEach(type => {
+    const kindOf = type => SEVERITY[byType[type][0].severity] || SEVERITY.WARNING;
+    Object.keys(byType).sort((a, b) => kindOf(a).order - kindOf(b).order).forEach(type => {
         const group = byType[type];
-        const expected = EXPECTED_TYPES.includes(type);
+        const kind = kindOf(type);
+        const expected = kind === SEVERITY.INFO;
         const block = document.createElement('div');
-        block.className = 'issue ' + (expected ? 'info' : group[0].fixable ? 'blocking' : '');
-        block.innerHTML = `<h3>${t('type.' + type)} — ${group.length}</h3><p>${t('desc.' + type)}</p>`;
+        block.className = 'issue ' + kind.css;
+        block.innerHTML = `<h3><span class="badge">${t('severity.' + kind.css)}</span>`
+            + `${t('type.' + type)} — ${group.length}</h3><p>${t('desc.' + type)}</p>`;
 
         const lines = group.slice(0, 60)
             .map(issue => issue.subject + (issue.detail ? ' → ' + issue.detail : ''));

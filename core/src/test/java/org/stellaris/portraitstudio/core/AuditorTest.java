@@ -82,6 +82,17 @@ class AuditorTest {
     }
 
     @Test
+    void ratesByWhatBreaksRatherThanByWhatItCanFix() {
+        // texturefile в никуда чинить нечем, но портрета не будет; add вместо set — ваниль просто
+        // остаётся рядом, и это чинится: серьёзность и чинимость независимы
+        assertEquals(Issue.Severity.ERROR, Issue.Type.BROKEN_TEXTURE.severity());
+        assertFalse(Issue.Type.BROKEN_TEXTURE.fixable());
+        assertEquals(Issue.Severity.WARNING, Issue.Type.ADD_INSTEAD_OF_SET.severity());
+        assertTrue(Issue.Type.ADD_INSTEAD_OF_SET.fixable());
+        assertEquals(Issue.Severity.INFO, Issue.Type.GROUP_OVERRIDES_VANILLA.severity());
+    }
+
+    @Test
     void tellsApartAGroupThatTakesOverAVanillaPortrait() throws IOException {
         List<Issue> issues = report().issuesOf(Issue.Type.GROUP_OVERRIDES_VANILLA);
 

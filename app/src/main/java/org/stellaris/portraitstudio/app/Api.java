@@ -313,6 +313,7 @@ public class Api {
                     .field("type", issue.type().name())
                     .field("subject", issue.subject())
                     .field("detail", issue.detail())
+                    .field("severity", issue.type().severity().name())
                     .field("fixable", issue.type().fixable())
                     .end());
         }
@@ -369,6 +370,7 @@ public class Api {
                     .field("type", issue.type().name())
                     .field("subject", issue.subject())
                     .field("detail", issue.detail())
+                    .field("severity", issue.type().severity().name())
                     .field("fixable", false)
                     .field("path", session.modDir().resolve(issue.subject()).toString())
                     .field("otherPath", session.modDir().resolve(issue.detail()).toString())

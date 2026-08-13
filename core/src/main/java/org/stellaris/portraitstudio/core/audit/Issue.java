@@ -5,30 +5,42 @@ package org.stellaris.portraitstudio.core.audit;
  * ядро отдаёт только факты.
  */
 public class Issue {
-    public enum Type {
-        /** texturefile указывает на файл, которого нет. */
-        BROKEN_TEXTURE(false),
-        /** Ванильный портрет задан 3D-моделью, а мод дописал texturefile: картинка не дойдёт. */
-        TEXTURE_OVER_ENTITY(true),
-        /** Ванильный default группы не перекрыт — в превью останется ваниль. */
-        VANILLA_PREVIEW(true),
-        /** Список задан через add: ванильные портреты остаются в выборе. */
-        ADD_INSTEAD_OF_SET(true),
-        /** Группа ссылается на портрет, которого нет ни в моде, ни в игре. */
-        DANGLING_REFERENCE(false),
-        /** Имя группы совпадает с ванильным портретом: так его и подменяют, это норма. */
-        GROUP_OVERRIDES_VANILLA(false),
-        /** Группа вне слотов, но её имя зовёт скрипт — прескриптованные империи, события. */
-        GROUP_CALLED_BY_SCRIPT(false),
-        /** Группа не слот, не ванильное имя и никем не зовётся: игра её не покажет. */
-        ORPHAN_GROUP(false),
-        /** Разные имена портретов ведут на одинаковые по содержимому картинки. */
-        DUPLICATE_IMAGE(false);
+    /**
+     * Насколько это плохо. Ошибка — задуманное не работает вовсе; предупреждение — работает, но не
+     * так, как рассчитывал автор; сведения — так и должно быть, и сказано только чтобы не искали.
+     */
+    public enum Severity {ERROR, WARNING, INFO}
 
+    public enum Type {
+        /** texturefile указывает на файл, которого нет: портрет не отрисуется. */
+        BROKEN_TEXTURE(Severity.ERROR, false),
+        /** Ванильный портрет задан 3D-моделью, а мод дописал texturefile: картинка не дойдёт. */
+        TEXTURE_OVER_ENTITY(Severity.ERROR, true),
+        /** Группа ссылается на портрет, которого нет ни в моде, ни в игре. */
+        DANGLING_REFERENCE(Severity.ERROR, false),
+        /** Список задан через add: ванильные портреты остаются в выборе рядом с вашими. */
+        ADD_INSTEAD_OF_SET(Severity.WARNING, true),
+        /** Ванильный default группы не перекрыт — в превью останется ваниль, но выбор уже ваш. */
+        VANILLA_PREVIEW(Severity.WARNING, true),
+        /** Разные имена портретов ведут на одинаковые по содержимому картинки. */
+        DUPLICATE_IMAGE(Severity.WARNING, false),
+        /** Группа не слот, не ванильное имя и никем не зовётся: игра её не покажет. */
+        ORPHAN_GROUP(Severity.WARNING, false),
+        /** Имя группы совпадает с ванильным портретом: так его и подменяют, это норма. */
+        GROUP_OVERRIDES_VANILLA(Severity.INFO, false),
+        /** Группа вне слотов, но её имя зовёт скрипт — прескриптованные империи, события. */
+        GROUP_CALLED_BY_SCRIPT(Severity.INFO, false);
+
+        private final Severity severity;
         private final boolean fixable;
 
-        Type(boolean fixable) {
+        Type(Severity severity, boolean fixable) {
+            this.severity = severity;
             this.fixable = fixable;
+        }
+
+        public Severity severity() {
+            return severity;
         }
 
         /** Умеет ли утилита починить это сама. */
