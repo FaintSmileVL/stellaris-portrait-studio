@@ -584,8 +584,11 @@ public class Api {
         }
         List<String> only = files == null || files.isEmpty()
                 ? List.of() : Arrays.asList(files.split("\\|"));
+        Path sourceDir = Paths.get(from);
+        // папку назвали для импорта — значит из неё можно показывать миниатюры в предпросмотре
+        session.openForImport(sourceDir.toAbsolutePath().normalize());
         ChangeSet plan = new PortraitSetImporter(session.modDir(), Session.FILE_PREFIX)
-                .plan(Paths.get(from), only, name, slot);
+                .plan(sourceDir, only, name, slot);
         return planResponse(plan);
     }
 
@@ -598,6 +601,9 @@ public class Api {
                     .field("exists", Files.exists(change.target()))
                     .field("preview", change.kind() == Change.Kind.WRITE_TEXT
                             ? shorten(change.text()) : String.valueOf(change.imageSource()))
+                    // откуда возьмётся картинка: страница показывает её до записи в мод
+                    .field("source", change.kind() == Change.Kind.WRITE_IMAGE && change.imageSource() != null
+                            ? change.imageSource().toString() : null)
                     .end());
         }
         String id = plan.isEmpty() ? null : session.remember(plan);

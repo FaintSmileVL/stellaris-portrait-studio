@@ -108,6 +108,7 @@ function toast(message) {
 function applyLanguage() {
     document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
     document.querySelectorAll('[data-tip]').forEach(el => el.title = t(el.dataset.tip));
+    $('#show-backups').title += ' (Ctrl+Z)';             // сочетание одно на всех языках
     renderSelection();
     if (state.found) {
         renderMods();
@@ -439,6 +440,8 @@ const SEVERITY = {ERROR: {order: 0, css: 'error'}, WARNING: {order: 1, css: 'war
     INFO: {order: 2, css: 'info'}};
 /** Длинный список прячем под раскрывающийся заголовок: имён бывает под сотню. */
 const LIST_LIMIT = 8;
+/** До скольких картинок правку показываем сеткой превью, а не счётом по папкам. */
+const PLAN_PREVIEW_LIMIT = 40;
 
 function renderIssues(issues) {
     const box = $('#issue-list');
@@ -850,6 +853,27 @@ function showPlan(plan) {
         body.append(pre);
     });
 
+    // Картинки, которые уедут в мод, показываем как есть: имя файла ничего не говорит о том,
+    // что увидит игрок. Сотнями их не разглядывают, поэтому сетка только для небольшой правки.
+    const pictures = plan.changes.filter(change => change.kind === 'WRITE_IMAGE' && change.source);
+    if (pictures.length && pictures.length <= PLAN_PREVIEW_LIMIT) {
+        const grid = document.createElement('div');
+        grid.className = 'grid';
+        pictures.forEach(change => {
+            const figure = document.createElement('figure');
+            const img = document.createElement('img');
+            img.loading = 'lazy';
+            img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(change.source)}`;
+            img.onmouseenter = () => showZoom(img, change.source);
+            img.onmouseleave = hideZoom;
+            const caption = document.createElement('figcaption');
+            caption.textContent = change.target.split(/[\\/]/).pop();
+            figure.append(img, caption);
+            grid.append(figure);
+        });
+        body.append(grid);
+    }
+
     const rest = plan.changes.filter(change => change.kind !== 'WRITE_TEXT');
     if (rest.length) {
         const byFolder = {};
@@ -1036,6 +1060,17 @@ $('#picker-choose').onclick = () => {
         picker.onPick(picker.path);
     }
 };
+/** Ctrl+Z — привычный откат. В поле ввода он остаётся отменой набора, туда не лезем. */
+document.addEventListener('keydown', event => {
+    const typing = /^(input|textarea|select)$/i.test(event.target.tagName);
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !typing) {
+        event.preventDefault();
+        if (state.mod) {
+            showBackups();
+        }
+    }
+});
+
 $('#scan-duplicates').onclick = () => startDuplicateScan();
 $('#scan-cancel').onclick = async () => {
     await api('duplicates/cancel');
