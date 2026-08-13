@@ -60,11 +60,19 @@ val appImage = tasks.register<Exec>("appImage") {
         distDir.get().asFile.mkdirs()
     }
 
+    // macOS отвергает версию пакета, начинающуюся с нуля, а до релиза мы живём на 0.x. Настоящую
+    // версию приложение всё равно берёт из манифеста jar и показывает её в интерфейсе и в --version.
+    val packageVersion = if (osTag() == "macos") {
+        project.version.toString().replaceFirst(Regex("^0\\."), "1.")
+    } else {
+        project.version.toString()
+    }
+
     val arguments = mutableListOf(
         "$javaHome/bin/jpackage",
         "--type", "app-image",
         "--name", "Stellaris Portrait Studio",
-        "--app-version", project.version.toString(),
+        "--app-version", packageVersion,
         "--vendor", "faint",
         "--input", jpackageInput.get().asFile.absolutePath,
         "--main-jar", jarName,
