@@ -76,6 +76,8 @@
     "role.ruler": "Ruler",
     "role.scientist": "Scientist",
     "roles.applied": "Portraits by role, as they stand in the mod. The game tells these roles apart by leader class.",
+    "roles.faces": "faces",
+    "roles.multi": "Hold ctrl to give a role several faces — the game then picks among them.",
     "roles.rest": "left over",
     "roles.suggested": "A proposal: one face per role, the rest to the population. Nothing is written until you press the button.",
     "sel.also": "with ",

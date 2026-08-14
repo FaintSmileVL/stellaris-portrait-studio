@@ -76,6 +76,8 @@
     "role.ruler": "统治者",
     "role.scientist": "科学家",
     "roles.applied": "按角色分配的肖像，即模组中现有的样子。游戏依据领袖职业区分这些角色。",
+    "roles.faces": "张",
+    "roles.multi": "按住 ctrl 可以给一个角色分配多张脸，游戏会在其中挑选。",
     "roles.rest": "张（其余）",
     "roles.suggested": "这是一个建议：每个角色一张脸，其余留给人口。此时尚未写入任何内容。",
     "sel.also": "同时加载 ",

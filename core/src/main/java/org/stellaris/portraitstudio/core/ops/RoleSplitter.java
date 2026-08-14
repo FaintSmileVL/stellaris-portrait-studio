@@ -149,6 +149,40 @@ public class RoleSplitter {
         return changeSet.add(Change.text(fileOf(slot), text.toString()));
     }
 
+    /**
+     * Пробный файл для одного вопроса: разделены ли контексты между собой.
+     * <p>
+     * Каждый контекст получает своё единственное лицо, без единого триггера. Если в игре правитель,
+     * лидер, поп и конструктор покажут разные лица — контексты независимы, и роли надо разводить
+     * по ним. Если у всех окажется лицо последнего контекста — списки общие, и тогда роли
+     * различаются только условиями внутри одной секции.
+     */
+    public ChangeSet probe(String slot) throws IOException {
+        ChangeSet changeSet = new ChangeSet("Проверка контекстов на слоте " + slot);
+        List<String> portraits = portraitsOf(slot);
+        if (portraits.size() < GroupWriter.CONTEXTS.size()) {
+            changeSet.note("Нужно хотя бы " + GroupWriter.CONTEXTS.size() + " портрета в слоте");
+            return changeSet;
+        }
+
+        StringBuilder text = new StringBuilder();
+        text.append("# Проверка: у каждого контекста своё лицо, условий нет.\n");
+        text.append("# Сгенерировано Stellaris Portrait Studio.\n");
+        text.append("portrait_groups = {\n\t").append(slot).append(" = {\n");
+        text.append("\t\tdefault = ").append(portraits.get(0)).append("\n");
+        // порядок ванильный: game_setup, species, pop, leader, ruler
+        List<String> order = List.of("game_setup", "species", "pop", "leader", "ruler");
+        for (int at = 0; at < order.size(); at++) {
+            String face = portraits.get(at);
+            text.append("\t\t").append(order.get(at))
+                    .append(" = { set = { portraits = { ").append(face).append(" } } }\n");
+            changeSet.note(order.get(at) + ": " + face);
+        }
+        text.append("\t}\n}\n");
+        changeSet.note("Смотрите в игре: у правителя, лидера, попа и в конструкторе — разные лица или одно");
+        return changeSet.add(Change.text(fileOf(slot), text.toString()));
+    }
+
     private Path fileOf(String slot) {
         return modDir.resolve(PortraitScanner.PORTRAITS_DIR).resolve(filePrefix + "roles_" + slot + ".txt");
     }

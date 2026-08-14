@@ -76,6 +76,8 @@
     "role.ruler": "Herrscher",
     "role.scientist": "Wissenschaftler",
     "roles.applied": "Porträts nach Rolle, so wie sie im Mod stehen. Das Spiel unterscheidet diese Rollen an der Anführerklasse.",
+    "roles.faces": "Gesichter",
+    "roles.multi": "Mit gedrückter Strg-Taste bekommt eine Rolle mehrere Gesichter — das Spiel wählt daraus.",
     "roles.rest": "übrige",
     "roles.suggested": "Ein Vorschlag: ein Gesicht je Rolle, der Rest der Bevölkerung. Geschrieben wird noch nichts.",
     "sel.also": "mit ",

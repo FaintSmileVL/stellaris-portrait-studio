@@ -76,6 +76,8 @@
     "role.ruler": "Gobernante",
     "role.scientist": "Científico",
     "roles.applied": "Retratos por papel, tal como están en el mod. El juego distingue estos papeles por la clase de líder.",
+    "roles.faces": "caras",
+    "roles.multi": "Con ctrl pulsado se pueden dar varias caras a un papel: el juego elegirá entre ellas.",
     "roles.rest": "restantes",
     "roles.suggested": "Una propuesta: una cara por papel, el resto a la población. Todavía no se escribe nada.",
     "sel.also": "con ",

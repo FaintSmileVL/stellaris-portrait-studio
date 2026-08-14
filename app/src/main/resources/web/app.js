@@ -481,7 +481,7 @@ async function renderRoles(body, slot) {
     box.className = 'roles';
     const title = document.createElement('div');
     title.className = 'hint';
-    title.textContent = t(data.applied ? 'roles.applied' : 'roles.suggested');
+    title.textContent = t(data.applied ? 'roles.applied' : 'roles.suggested') + ' ' + t('roles.multi');
     box.append(title);
 
     const chosen = {};
@@ -507,21 +507,32 @@ async function renderRoles(body, slot) {
             option.textContent = `${role.portraits.length} ${t('roles.rest')}`;
             picker.append(option);
         } else {
+            // роли можно дать несколько лиц: игра будет выбирать из них, и роль не станет
+            // одинаковой у всех носителей
+            picker.multiple = true;
+            picker.size = Math.min(5, data.portraits.length);
             data.portraits.forEach(portrait => {
                 const option = document.createElement('option');
                 option.value = portrait.name;
                 option.textContent = portrait.name;
-                option.selected = portrait.name === role.portraits[0];
+                option.selected = role.portraits.includes(portrait.name);
                 picker.append(option);
             });
             picker.onchange = () => {
-                chosen[role.role] = [picker.value];
-                const picked = data.portraits.find(p => p.name === picker.value);
+                const names = Array.from(picker.selectedOptions).map(option => option.value);
+                chosen[role.role] = names.length ? names : [data.portraits[0].name];
+                const picked = data.portraits.find(p => p.name === chosen[role.role][0]);
                 img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(picked.path)}`;
                 img.onmouseenter = () => showZoom(img, picked.path);
+                count.textContent = chosen[role.role].length > 1
+                    ? `${chosen[role.role].length} ${t('roles.faces')}` : '';
             };
         }
-        figure.append(img, caption, picker);
+        const count = document.createElement('figcaption');
+        count.className = 'size';
+        count.textContent = role.portraits.length > 1
+            ? `${role.portraits.length} ${t('roles.faces')}` : '';
+        figure.append(img, caption, picker, count);
         grid.append(figure);
     });
     box.append(grid);

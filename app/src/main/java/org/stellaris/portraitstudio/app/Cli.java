@@ -101,9 +101,12 @@ public class Cli {
                         .plan(options.get("set"), split(options.get("slots"))), modDir, apply);
             case "fix":
                 return execute(new OverrideGenerator(gameDir, modDir, Session.FILE_PREFIX).plan(), modDir, apply);
-            case "roles":
-                return execute(new RoleSplitter(gameDir, modDir, Session.FILE_PREFIX).plan(options.get("slot")),
-                        modDir, apply);
+            case "roles": {
+                RoleSplitter splitter = new RoleSplitter(gameDir, modDir, Session.FILE_PREFIX);
+                ChangeSet plan = options.containsKey("probe")
+                        ? splitter.probe(options.get("slot")) : splitter.plan(options.get("slot"));
+                return execute(plan, modDir, apply);
+            }
             case "import":
                 return execute(new PortraitSetImporter(gameDir, modDir, Session.FILE_PREFIX)
                         .plan(Paths.get(options.get("from")), options.get("name"), options.get("slot")),

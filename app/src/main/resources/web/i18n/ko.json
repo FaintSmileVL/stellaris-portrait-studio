@@ -76,6 +76,8 @@
     "role.ruler": "통치자",
     "role.scientist": "과학자",
     "roles.applied": "역할별 초상화 — 모드에 들어 있는 그대로입니다. 게임은 지도자 계급으로 역할을 구분합니다.",
+    "roles.faces": "장",
+    "roles.multi": "ctrl을 누른 채 고르면 한 역할에 여러 얼굴을 줄 수 있고, 게임이 그중에서 고릅니다.",
     "roles.rest": "장(나머지)",
     "roles.suggested": "제안입니다. 역할마다 한 장, 나머지는 인구에게. 아직 아무것도 기록하지 않았습니다.",
     "sel.also": "함께 ",

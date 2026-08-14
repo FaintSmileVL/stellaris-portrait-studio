@@ -76,6 +76,8 @@
     "role.ruler": "Dirigeant",
     "role.scientist": "Scientifique",
     "roles.applied": "Portraits par rôle, tels qu’ils sont dans le mod. Le jeu distingue ces rôles par la classe du dirigeant.",
+    "roles.faces": "visages",
+    "roles.multi": "Avec ctrl enfoncé, un rôle peut recevoir plusieurs visages — le jeu choisit parmi eux.",
     "roles.rest": "restants",
     "roles.suggested": "Une proposition : un visage par rôle, le reste à la population. Rien n’est encore écrit.",
     "sel.also": "avec ",
