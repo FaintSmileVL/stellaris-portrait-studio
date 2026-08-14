@@ -56,6 +56,12 @@ which are recognised by filling their rectangle edge to edge. The *Cut out* tab 
 the figures in front of you: tick the ones worth keeping, drop the props and signatures, and the
 folder they land in is the one Import opens next.
 
+Colour only goes so far. Grass at the feet, a frame around the sheet and the artist's signature are
+the same paint as the dress, and a figure painted in the colour of the paper reads as background.
+*Fix up* on a figure is where you settle that by hand, one click at a time: wipe a leftover patch,
+keep only what you clicked, bring back paint that was taken off, or drag a box to crop to it or
+clear it. Ctrl+Z takes back the last click.
+
 Nothing is written until you pass `--apply` (or press Apply in the UI), and the previous versions
 of every touched file go to `.sps-backup` inside the mod. Every applied change leaves a restore
 point there: `restore` lists them, shows what each one touched, and puts the mod back — files the

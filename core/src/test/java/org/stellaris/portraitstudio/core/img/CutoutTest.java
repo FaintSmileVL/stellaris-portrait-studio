@@ -21,14 +21,16 @@ class CutoutTest {
             graphics.fillOval(240, 40, 120, 120);
         });
 
-        List<BufferedImage> parts = Cutout.parts(
+        List<Cutout.Part> parts = Cutout.parts(
                 Cutout.removeBackground(sheet, Cutout.backgroundOf(sheet), Cutout.TOLERANCE), 0.02);
 
         assertEquals(2, parts.size());
-        for (BufferedImage part : parts) {
-            assertTrue(Math.abs(part.getWidth() - 120) <= 2, "фигура обрезана по своим краям");
-            assertEquals(0, part.getRGB(0, 0) >>> 24, "угол вырезанного круга прозрачен");
-            assertEquals(255, part.getRGB(part.getWidth() / 2, part.getHeight() / 2) >>> 24);
+        for (Cutout.Part part : parts) {
+            BufferedImage picture = part.image;
+            assertTrue(Math.abs(picture.getWidth() - 120) <= 2, "фигура обрезана по своим краям");
+            assertEquals(0, picture.getRGB(0, 0) >>> 24, "угол вырезанного круга прозрачен");
+            assertEquals(255, picture.getRGB(picture.getWidth() / 2, picture.getHeight() / 2) >>> 24);
+            assertTrue(part.y >= 38 && part.y <= 42, "фигура помнит, откуда её взяли");
         }
     }
 
@@ -41,11 +43,11 @@ class CutoutTest {
             graphics.fillOval(240, 40, 120, 120);
         });
 
-        List<BufferedImage> parts = Cutout.parts(
+        List<Cutout.Part> parts = Cutout.parts(
                 Cutout.removeBackground(sheet, Cutout.backgroundOf(sheet), Cutout.TOLERANCE), 0.02);
 
         assertEquals(1, parts.size());
-        assertTrue(Math.abs(parts.get(0).getWidth() - 120) <= 2);
+        assertTrue(Math.abs(parts.get(0).image.getWidth() - 120) <= 2);
     }
 
     @Test

@@ -77,6 +77,10 @@ const state = {
     cutTotal: 0,
     cutRun: 0,
     cutTarget: null,
+    cutSize: {},
+    cutVersion: {},
+    retouch: null,
+    retouchMode: 'erase',
     shownIssues: [],
     renumber: localStorage.getItem('sps-renumber') !== '',
     game: null,
@@ -831,6 +835,8 @@ async function runCutout() {
     result.innerHTML = '';
     state.cutPicked = [];
     state.cutTotal = 0;
+    state.cutSize = {};
+    state.cutVersion = {};
     renderCutCount();
 
     let listing;
@@ -885,6 +891,7 @@ function renderCutSheet(sheet) {
     grid.className = 'grid cut';
     sheet.pieces.forEach(piece => {
         state.cutPicked.push(piece.name);
+        state.cutSize[piece.name] = {width: piece.width, height: piece.height};
         state.cutTotal++;
         grid.append(cutFigure(piece));
     });
@@ -898,17 +905,29 @@ function cutFigure(piece) {
     figure.className = 'picked';
     figure.dataset.name = piece.name;
     const img = document.createElement('img');
-    const src = `/api/cutout/piece?token=${TOKEN}&size=160&name=${encodeURIComponent(piece.name)}`;
-    img.src = src;
+    img.src = cutSrc(piece.name, 160);
     img.loading = 'lazy';
-    img.onmouseenter = () => showZoomSrc(img,
-        `/api/cutout/piece?token=${TOKEN}&size=360&name=${encodeURIComponent(piece.name)}`);
+    img.onmouseenter = () => showZoomSrc(img, cutSrc(piece.name, 360));
     img.onmouseleave = hideZoom;
     const caption = document.createElement('figcaption');
     caption.textContent = `${piece.width}×${piece.height}`;
-    figure.append(img, caption);
+    const fix = document.createElement('button');
+    fix.className = 'small';
+    fix.textContent = t('action.retouch');
+    fix.title = t('tip.retouch');
+    fix.onclick = event => {
+        event.stopPropagation();                         // правка — не выбор, галочку не трогаем
+        openRetouch(piece.name);
+    };
+    figure.append(img, caption, fix);
     figure.onclick = () => pickCut(piece.name, !state.cutPicked.includes(piece.name));
     return figure;
+}
+
+/** Правка меняет картинку, а адрес остаётся прежним: без метки браузер показал бы старое. */
+function cutSrc(name, size) {
+    const stamp = (state.cutVersion || {})[name] || 0;
+    return `/api/cutout/piece?token=${TOKEN}&size=${size}&v=${stamp}&name=${encodeURIComponent(name)}`;
 }
 
 /** Отмечаем поштучно: на листе рядом с персонажем попадаются гриб, веточка и подпись художника. */
@@ -934,6 +953,135 @@ function renderCutCount() {
     $('#cutout-picked').textContent = state.cutTotal
         ? `${t('cutout.picked')}${state.cutPicked.length} / ${state.cutTotal}` : '';
     $('#cutout-save').disabled = !state.cutPicked.length;
+}
+
+/* ---------- Правка фигуры ---------- */
+
+/**
+ * Доводка щелчком. Дальше цвета автоматика не видит: трава у ног, рамка листа и подпись художника
+ * для неё такая же краска, как платье. Здесь по фигуре щёлкает человек — и одного щелчка хватает.
+ */
+function openRetouch(name) {
+    state.retouch = name;
+    $('#retouch-title').textContent = name;
+    $('#retouch-panel').classList.remove('hidden');
+    drawRetouch();
+}
+
+function drawRetouch() {
+    const body = $('#retouch-body');
+    body.innerHTML = '';
+    const img = document.createElement('img');
+    img.className = 'canvas';
+    img.src = cutSrc(state.retouch, 512);
+    img.draggable = false;
+    if (boxMode()) {
+        img.onmousedown = event => startRetouchBox(img, event);
+    } else {
+        img.onclick = event => retouchAt(img, event);
+    }
+    body.append(img);
+}
+
+function boxMode() {
+    return state.retouchMode === 'crop' || state.retouchMode === 'wipe';
+}
+
+/**
+ * Обвести рамкой. Когда трава у ног и подпись срослись с фигурой в одно пятно, по точкам их не
+ * разобрать — зато обвести персонажа мышью занимает одно движение.
+ */
+function startRetouchBox(img, event) {
+    event.preventDefault();
+    const band = $('#band');
+    const from = {x: event.clientX, y: event.clientY};
+    const move = at => {
+        const left = Math.min(from.x, at.clientX);
+        const top = Math.min(from.y, at.clientY);
+        band.style.left = left + 'px';
+        band.style.top = top + 'px';
+        band.style.width = Math.abs(at.clientX - from.x) + 'px';
+        band.style.height = Math.abs(at.clientY - from.y) + 'px';
+        band.classList.remove('hidden');
+    };
+    const up = async at => {
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+        band.classList.add('hidden');
+        const box = img.getBoundingClientRect();
+        const size = state.cutSize[state.retouch];
+        if (!size || Math.abs(at.clientX - from.x) < 4 || Math.abs(at.clientY - from.y) < 4) {
+            return;                                      // случайный щелчок, а не рамка
+        }
+        const scaleX = size.width / box.width;
+        const scaleY = size.height / box.height;
+        const left = Math.round((Math.min(from.x, at.clientX) - box.left) * scaleX);
+        const top = Math.round((Math.min(from.y, at.clientY) - box.top) * scaleY);
+        await applyRetouch(state.retouchMode, Math.max(0, left), Math.max(0, top),
+            Math.round(Math.abs(at.clientX - from.x) * scaleX),
+            Math.round(Math.abs(at.clientY - from.y) * scaleY));
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+}
+
+/** Щелчок по картинке — это точка на самой фигуре: пересчитываем через её настоящий размер. */
+async function retouchAt(img, event) {
+    const box = img.getBoundingClientRect();
+    const size = state.cutSize[state.retouch];
+    if (!size) {
+        return;
+    }
+    const x = Math.round((event.clientX - box.left) / box.width * size.width);
+    const y = Math.round((event.clientY - box.top) / box.height * size.height);
+    const mode = event.altKey ? 'restore' : state.retouchMode;
+    await applyRetouch(mode, x, y);
+}
+
+async function applyRetouch(mode, x, y, width, height) {
+    let piece;
+    try {
+        piece = await api('cutout/edit', {
+            name: state.retouch, mode: mode, x: x, y: y,
+            w: width || 0, h: height || 0,
+            tolerance: $('#retouch-tolerance').value
+        });
+    } catch (error) {
+        return;                                          // фигуры уже нет — сообщение показано
+    }
+    afterRetouch(piece);
+}
+
+function afterRetouch(piece) {
+    state.cutSize[piece.name] = {width: piece.width, height: piece.height};
+    state.cutVersion[piece.name] = (state.cutVersion[piece.name] || 0) + 1;
+    $('#retouch-undo').disabled = !piece.undo;
+    drawRetouch();
+    // в общем списке та же фигура: показываем её заново, чтобы правка была видна и там
+    Array.from(document.querySelectorAll('#cutout-result figure'))
+        .filter(figure => figure.dataset.name === piece.name)
+        .forEach(figure => {
+            figure.querySelector('img').src = cutSrc(piece.name, 160);
+            figure.querySelector('figcaption').textContent = `${piece.width}×${piece.height}`;
+        });
+}
+
+async function undoRetouch() {
+    if (!state.retouch) {
+        return;
+    }
+    try {
+        afterRetouch(await api('cutout/undo', {name: state.retouch}));
+    } catch (error) {
+        // отменять нечего — сообщение уже показано
+    }
+}
+
+function setRetouchMode(mode) {
+    state.retouchMode = mode;
+    ['erase', 'keep', 'restore', 'crop', 'wipe'].forEach(known =>
+        $('#retouch-' + known).classList.toggle('active', known === mode));
+    drawRetouch();                                       // рамка и щелчок висят на разных событиях
 }
 
 async function planCutout() {
@@ -1381,6 +1529,12 @@ $('#cutout-browse').onclick = () => openPicker($('#cutout-from').value.trim(), p
     localStorage.setItem('sps-cutout-from', path);
     runCutout();
 });
+$('#retouch-erase').onclick = () => setRetouchMode('erase');
+$('#retouch-keep').onclick = () => setRetouchMode('keep');
+$('#retouch-restore').onclick = () => setRetouchMode('restore');
+$('#retouch-crop').onclick = () => setRetouchMode('crop');
+$('#retouch-wipe').onclick = () => setRetouchMode('wipe');
+$('#retouch-undo').onclick = undoRetouch;
 $('#cutout-to-browse').onclick = () => openPicker($('#cutout-to').value.trim() || defaultCutTarget(),
     path => {
         $('#cutout-to').value = path;
@@ -1397,7 +1551,10 @@ document.addEventListener('keydown', event => {
     const typing = /^(input|textarea|select)$/i.test(event.target.tagName);
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !typing) {
         event.preventDefault();
-        if (state.mod) {
+        // пока правят фигуру, отмена относится к ней: откат правки мода тут был бы неожиданностью
+        if (!$('#retouch-panel').classList.contains('hidden')) {
+            undoRetouch();
+        } else if (state.mod) {
             showBackups();
         }
     }

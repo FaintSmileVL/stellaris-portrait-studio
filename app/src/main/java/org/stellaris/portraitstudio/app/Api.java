@@ -12,6 +12,7 @@ import org.stellaris.portraitstudio.core.audit.Issue;
 import org.stellaris.portraitstudio.core.audit.SetCoverage;
 import org.stellaris.portraitstudio.core.img.Cutout;
 import org.stellaris.portraitstudio.core.img.Images;
+import org.stellaris.portraitstudio.core.img.Retouch;
 import org.stellaris.portraitstudio.core.ops.Applier;
 import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
@@ -23,8 +24,11 @@ import org.stellaris.portraitstudio.core.ops.SheetCutter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
 
 import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,6 +48,8 @@ public class Api {
     private static final int PREVIEW_LIMIT = 60;
     /** Сколько вырезанных фигур держим в памяти до записи на диск. */
     private static final int CUT_LIMIT = 400;
+    /** На сколько шагов назад можно отменить правку фигуры. */
+    private static final int UNDO_DEPTH = 10;
 
     /** Ответ сервера: статус, тип и тело. */
     public static class Response {
@@ -102,6 +108,10 @@ public class Api {
                     return size() > CUT_LIMIT;
                 }
             });
+    /** Что было до правки — по фигуре на стопку: промахнуться щелчком по картинке легко. */
+    private final Map<String, Deque<BufferedImage>> history = new java.util.concurrent.ConcurrentHashMap<>();
+    /** И где фигура стояла в листе до правки: обрезка полей сдвигает её. */
+    private final Map<String, Deque<int[]>> undoShift = new java.util.concurrent.ConcurrentHashMap<>();
 
     public Api(Session session) {
         this.session = session;
@@ -159,6 +169,11 @@ public class Api {
                         query.get("holes"));
             case "cutout/piece":
                 return cutoutPiece(query.get("name"), query.get("size"));
+            case "cutout/edit":
+                return cutoutEdit(query.get("name"), query.get("mode"), query.get("x"),
+                        query.get("y"), query.get("w"), query.get("h"), query.get("tolerance"));
+            case "cutout/undo":
+                return cutoutUndo(query.get("name"));
             case "plan/cutout":
                 return planCutout(query.get("to"), query.get("pieces"));
             default:
@@ -938,6 +953,96 @@ public class Api {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         ImageIO.write(Images.thumbnail(piece.image, size), "png", buffer);
         return new Response(200, "image/png", buffer.toByteArray());
+    }
+
+    /**
+     * Правка фигуры щелчком: убрать пятно, оставить только выбранное, вернуть стёртое.
+     * <p>
+     * Автоматика не отличит траву у ног от самой фигуры, а рамку листа — от её платья. Здесь это
+     * решает человек, и решение стоит один щелчок. Прежнее состояние уходит в стопку отмены —
+     * промахнуться мышью по картинке легко.
+     */
+    private Response cutoutEdit(String name, String mode, String rawX, String rawY,
+                                String rawWidth, String rawHeight, String rawTolerance)
+            throws IOException {
+        SheetCutter.Piece piece = name == null ? null : pieces.get(name);
+        if (piece == null) {
+            return Response.error("фигура не найдена — разберите листы заново");
+        }
+        if (rawX == null || rawY == null) {
+            return Response.error("нужна точка");
+        }
+        int x = Integer.parseInt(rawX);
+        int y = Integer.parseInt(rawY);
+        int width = rawWidth == null ? 0 : Integer.parseInt(rawWidth);
+        int height = rawHeight == null ? 0 : Integer.parseInt(rawHeight);
+        int tolerance = rawTolerance == null ? Retouch.TOLERANCE : Integer.parseInt(rawTolerance);
+
+        BufferedImage before = piece.image;
+        int[] wasAt = {piece.x, piece.y};                // куда возвращаться, если правку отменят
+        BufferedImage after;
+        switch (mode == null ? "erase" : mode) {
+            case "keep":
+                after = settle(piece, Retouch.keep(before, x, y));
+                break;
+            case "restore":
+                after = Retouch.restore(before, Images.read(piece.sheet), piece.x, piece.y,
+                        x, y, tolerance);
+                break;
+            case "crop":
+                after = settle(piece, Retouch.crop(before, x, y, width, height));
+                break;
+            case "wipe":
+                after = settle(piece, Retouch.wipe(before, x, y, width, height));
+                break;
+            default:
+                after = settle(piece, Retouch.erase(before, x, y, tolerance));
+                break;
+        }
+        history.computeIfAbsent(name, key -> new ArrayDeque<>()).push(before);
+        undoShift.computeIfAbsent(name, key -> new ArrayDeque<>()).push(wasAt);
+        while (history.get(name).size() > UNDO_DEPTH) {
+            history.get(name).removeLast();
+            undoShift.get(name).removeLast();
+        }
+        piece.image = after;
+        return Response.json(pieceJson(piece));
+    }
+
+    /**
+     * Обрезает опустевшие поля и запоминает, насколько фигура при этом сдвинулась внутри листа:
+     * иначе «вернуть» брало бы краску не оттуда.
+     */
+    private static BufferedImage settle(SheetCutter.Piece piece, BufferedImage edited) {
+        int[] box = Retouch.bounds(edited);
+        if (box == null) {
+            return edited;                               // стёрли всё — двигать нечего
+        }
+        piece.x += box[0];
+        piece.y += box[1];
+        return edited.getSubimage(box[0], box[1], box[2], box[3]);
+    }
+
+    private Response cutoutUndo(String name) {
+        SheetCutter.Piece piece = name == null ? null : pieces.get(name);
+        Deque<BufferedImage> stack = name == null ? null : history.get(name);
+        if (piece == null || stack == null || stack.isEmpty()) {
+            return Response.error("отменять нечего");
+        }
+        piece.image = stack.pop();
+        int[] shift = undoShift.get(name).pop();
+        piece.x = shift[0];                              // вместе с картинкой отменяем и сдвиг
+        piece.y = shift[1];
+        return Response.json(pieceJson(piece));
+    }
+
+    private String pieceJson(SheetCutter.Piece piece) {
+        return Json.object()
+                .field("name", piece.name)
+                .field("width", piece.image.getWidth())
+                .field("height", piece.image.getHeight())
+                .field("undo", history.getOrDefault(piece.name, new ArrayDeque<>()).size())
+                .end();
     }
 
     /** @param chosen имена отмеченных фигур через '|'; пусто — всё, что нашлось */

@@ -191,6 +191,36 @@
     </div>
 </div>
 
+<div id="retouch-panel" class="panel hidden">
+    <div class="panel-head">
+        <h2 id="retouch-title"></h2>
+        <button class="close" data-tip="tip.close" data-close="retouch-panel">✕</button>
+    </div>
+    <div class="toolbar">
+        <button id="retouch-erase" class="small active" data-i18n="retouch.erase" data-tip="tip.retouchErase">Wipe a patch</button>
+        <button id="retouch-keep" class="small" data-i18n="retouch.keep" data-tip="tip.retouchKeep">Keep only this</button>
+        <button id="retouch-restore" class="small" data-i18n="retouch.restore" data-tip="tip.retouchRestore">Bring back</button>
+        <button id="retouch-crop" class="small" data-i18n="retouch.crop" data-tip="tip.retouchCrop">Crop to a box</button>
+        <button id="retouch-wipe" class="small" data-i18n="retouch.wipe" data-tip="tip.retouchWipe">Wipe a box</button>
+        <span class="spacer"></span>
+        <label class="inline">
+            <span data-i18n="retouch.tolerance">Colour spread</span>
+            <select id="retouch-tolerance" data-tip="tip.retouchTolerance">
+                <option value="20">20</option>
+                <option value="40" selected>40</option>
+                <option value="70">70</option>
+                <option value="110">110</option>
+            </select>
+        </label>
+        <button id="retouch-undo" class="small" data-i18n="action.undoEdit" data-tip="tip.undoEdit">Undo</button>
+    </div>
+    <div id="retouch-body"></div>
+    <div class="panel-foot">
+        <span id="retouch-hint" class="note" data-i18n="retouch.hint">Click the picture: the spot
+            you point at is what changes.</span>
+    </div>
+</div>
+
 <div id="plan-panel" class="panel hidden">
     <div class="panel-head">
         <h2 id="plan-title"></h2>

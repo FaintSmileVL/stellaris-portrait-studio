@@ -45,14 +45,22 @@ public class SheetCutter {
         }
     }
 
-    /** Одна вырезанная фигура: имя будущего файла и сама картинка. */
+    /** Одна вырезанная фигура: имя будущего файла, картинка и место, откуда её взяли. */
     public static class Piece {
         public final String name;
-        public final BufferedImage image;
+        /** Лист и смещение в нём: по ним правка возвращает стёртое обратно. */
+        public final Path sheet;
+        /** Правка обрезает поля, и смещение съезжает вместе с ними. */
+        public int x;
+        public int y;
+        public BufferedImage image;
 
-        Piece(String name, BufferedImage image) {
+        Piece(String name, BufferedImage image, Path sheet, int x, int y) {
             this.name = name;
             this.image = image;
+            this.sheet = sheet;
+            this.x = x;
+            this.y = y;
         }
     }
 
@@ -106,7 +114,7 @@ public class SheetCutter {
         if (background(transparent) < MIN_BACKGROUND) {
             return new Sheet(file, BACKGROUND, used, List.of());
         }
-        List<BufferedImage> parts = Cutout.parts(transparent, minPart);
+        List<Cutout.Part> parts = Cutout.parts(transparent, minPart);
         if (parts.isEmpty()) {
             return new Sheet(file, EMPTY, used, List.of());
         }
@@ -116,7 +124,8 @@ public class SheetCutter {
         for (int at = 0; at < parts.size(); at++) {
             String name = parts.size() == 1 ? base + ".png"
                     : String.format(Locale.ROOT, "%s_%02d.png", base, at);
-            pieces.add(new Piece(name, parts.get(at)));
+            Cutout.Part part = parts.get(at);
+            pieces.add(new Piece(name, part.image, file, part.x, part.y));
         }
         return new Sheet(file, null, used, pieces);
     }

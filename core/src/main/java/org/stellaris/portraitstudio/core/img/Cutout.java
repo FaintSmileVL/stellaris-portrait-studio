@@ -39,6 +39,19 @@ public final class Cutout {
     /** Соседи пикселя: по диагонали не ходим, иначе фигуры цепляются углами. */
     private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
+    /** Отдельная фигура листа: сама картинка и место, откуда её взяли. */
+    public static class Part {
+        public final BufferedImage image;
+        public final int x;
+        public final int y;
+
+        Part(BufferedImage image, int x, int y) {
+            this.image = image;
+            this.x = x;
+            this.y = y;
+        }
+    }
+
     private Cutout() {
     }
 
@@ -447,7 +460,7 @@ public final class Cutout {
      * перемычки уже разорваны. Затем ядра разрастаются обратно, и каждый спорный пиксель достаётся
      * тому ядру, до которого ближе.
      */
-    public static List<BufferedImage> parts(BufferedImage cut, double minPart) {
+    public static List<Part> parts(BufferedImage cut, double minPart) {
         int width = cut.getWidth();
         int height = cut.getHeight();
         boolean[] solid = new boolean[width * height];
@@ -475,7 +488,7 @@ public final class Cutout {
         }
         kept.sort(Comparator.comparingInt((int[] box) -> box[4]).reversed());
 
-        List<BufferedImage> parts = new ArrayList<>();
+        List<Part> parts = new ArrayList<>();
         for (int[] box : kept) {
             int mark = boxes.indexOf(box) + 1;
             int partWidth = box[2] - box[0] + 1;
@@ -489,7 +502,7 @@ public final class Cutout {
                     }
                 }
             }
-            parts.add(part);
+            parts.add(new Part(part, box[0], box[1]));
         }
         return parts;
     }
