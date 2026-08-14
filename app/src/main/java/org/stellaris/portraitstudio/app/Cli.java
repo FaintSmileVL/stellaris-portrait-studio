@@ -106,7 +106,9 @@ public class Cli {
                 String slot = options.get("slot");
                 String probe = options.get("probe");
                 ChangeSet plan = probe == null ? splitter.plan(slot)
-                        : "classes".equals(probe) ? splitter.probeClasses(slot) : splitter.probe(slot);
+                        : "classes".equals(probe) ? splitter.probeClasses(slot)
+                        : "classes-add".equals(probe) ? splitter.probeClasses(slot, "add")
+                        : splitter.probe(slot);
                 return execute(plan, modDir, apply);
             }
             case "import":

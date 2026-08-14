@@ -182,7 +182,17 @@ public class RoleSplitter {
      * одинаковые — что различать роли этим способом нельзя.
      */
     public ChangeSet probeClasses(String slot) throws IOException {
-        ChangeSet changeSet = new ChangeSet("Проверка классов лидеров на слоте " + slot);
+        return probeClasses(slot, "set");
+    }
+
+    /**
+     * @param keyword {@code set} или {@code add}. В ванильных группах set не встречается ни разу —
+     *                все условия написаны через add, — поэтому стоит проверить и его: если условия
+     *                при add отбирают лицо по должности, дело было в операторе, а не в триггере.
+     */
+    public ChangeSet probeClasses(String slot, String keyword) throws IOException {
+        ChangeSet changeSet = new ChangeSet("Проверка классов лидеров через " + keyword
+                + " на слоте " + slot);
         List<String> portraits = portraitsOf(slot);
         if (portraits.size() < LEADER_ROLES.size()) {
             changeSet.note("Нужно хотя бы " + LEADER_ROLES.size() + " портрета в слоте");
@@ -190,7 +200,7 @@ public class RoleSplitter {
         }
 
         StringBuilder text = new StringBuilder();
-        text.append("# Проверка: различает ли группа классы лидеров.\n");
+        text.append("# Проверка: различает ли группа классы лидеров, оператор ").append(keyword).append(".\n");
         text.append("# Сгенерировано Stellaris Portrait Studio.\n");
         text.append("portrait_groups = {\n\t").append(slot).append(" = {\n");
         text.append("\t\tdefault = ").append(portraits.get(0)).append("\n");
@@ -198,12 +208,12 @@ public class RoleSplitter {
         for (int at = 0; at < LEADER_ROLES.size(); at++) {
             String role = LEADER_ROLES.get(at);
             String face = portraits.get(at);
-            text.append("\t\t\tset = { trigger = { leader_class = ").append(role)
+            text.append("\t\t\t").append(keyword).append(" = { trigger = { leader_class = ").append(role)
                     .append(" } portraits = { ").append(face).append(" } }\n");
             changeSet.note(role + ": " + face);
         }
         text.append("\t\t}\n\t}\n}\n");
-        changeSet.note("Смотрите в игре: у командующего, чиновника, учёного и посланника — разные лица или одно");
+        changeSet.note("Смотрите в игре: лицо строго по должности, вразнобой из четырёх, или одно на всех");
         return changeSet.add(Change.text(fileOf(slot), text.toString()));
     }
 
