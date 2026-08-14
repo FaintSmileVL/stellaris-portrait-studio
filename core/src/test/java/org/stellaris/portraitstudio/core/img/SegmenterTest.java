@@ -44,6 +44,31 @@ class SegmenterTest {
         }
     }
 
+    /** Повторный проход должен добавляться к правкам, а не отменять их: стёртое не воскресает. */
+    @Test
+    void уточнениеНеВозвращаетУбранное() throws IOException {
+        assumeTrue(Models.ready(), "нейросеть не скачана: model --download");
+
+        BufferedImage figure = new BufferedImage(300, 200, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = figure.createGraphics();
+        graphics.setColor(new Color(0x8844AA));
+        graphics.fillOval(90, 40, 120, 120);
+        graphics.dispose();
+
+        try (Segmenter segmenter = new Segmenter(Models.runtime(), Models.model())) {
+            BufferedImage refined = segmenter.refine(figure, 40);
+
+            for (int y = 0; y < 200; y++) {
+                for (int x = 0; x < 300; x++) {
+                    if ((figure.getRGB(x, y) >>> 24) == 0) {
+                        assertEquals(0, refined.getRGB(x, y) >>> 24,
+                                "прозрачное осталось прозрачным в точке " + x + "," + y);
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     void знаетКудаКластьМодель() {
         assertTrue(Models.home().toString().contains("stellaris-portrait-studio"),

@@ -70,6 +70,11 @@ when you pick that mode; `model --download` does the same from the command line.
 two per sheet against the instant colour pass, which is why it is a choice rather than the default —
 and why *Fix up* can call it on a single figure that came out wrong, leaving the rest as they were.
 
+Inside *Fix up* the model works two ways. *Redo with the neural net* goes back to the sheet and cuts
+that figure out afresh. *Refine what is here* runs it over the figure in its current state instead,
+keeping every edit you made: a pass can only take away, never bring back, so a colour pass, a wipe
+by hand and two runs of the model stack up rather than undo each other.
+
 Nothing is written until you pass `--apply` (or press Apply in the UI), and the previous versions
 of every touched file go to `.sps-backup` inside the mod. Every applied change leaves a restore
 point there: `restore` lists them, shows what each one touched, and puts the mod back — files the

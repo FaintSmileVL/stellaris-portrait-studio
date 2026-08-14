@@ -77,6 +77,42 @@ public class Segmenter implements AutoCloseable {
         return clear;
     }
 
+    /**
+     * Проходит нейросетью по уже правленой картинке, а не по исходному листу.
+     * <p>
+     * Смысл в накоплении: сначала лист разбирают заливкой, потом убирают лишнее руками, и только
+     * после этого зовут модель — ей достаётся картинка, где мешавшего уже нет, и решение выходит
+     * точнее. Каждый следующий вызов работает поверх предыдущего: новая прозрачность не заменяет
+     * старую, а добавляется к ней, поэтому однажды убранное обратно не появится.
+     */
+    public BufferedImage refine(BufferedImage image, int cut) throws IOException {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        // прозрачное подкладываем белым: модель ждёт картинку, а не дыры, и чёрные дыры она
+        // приняла бы за фигуру
+        BufferedImage onPaper = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D graphics = onPaper.createGraphics();
+        graphics.setColor(java.awt.Color.WHITE);
+        graphics.fillRect(0, 0, width, height);
+        graphics.drawImage(image, 0, 0, null);
+        graphics.dispose();
+
+        int[] mask = mask(onPaper);
+        BufferedImage clear = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int at = y * width + x;
+                int was = image.getRGB(x, y) >>> 24;
+                if (was == 0 || mask[at] < cut) {
+                    continue;
+                }
+                int fresh = Math.min(255, (mask[at] - cut) * 255 / Math.max(1, 255 - cut));
+                clear.setRGB(x, y, (Math.min(was, fresh) << 24) | (image.getRGB(x, y) & 0xFFFFFF));
+            }
+        }
+        return clear;
+    }
+
     /** Карта принадлежности к фигуре, 0..255 на пиксель исходной картинки. */
     public int[] mask(BufferedImage image) throws IOException {
         float[] input = prepare(image);

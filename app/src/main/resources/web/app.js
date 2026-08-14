@@ -1576,6 +1576,8 @@ $('#retouch-crop').onclick = () => setRetouchMode('crop');
 $('#retouch-wipe').onclick = () => setRetouchMode('wipe');
 // нейросеть здесь не режим, а разовое действие: она перерезает эту фигуру заново
 $('#retouch-neural').onclick = () => applyRetouch('neural', 0, 0);
+// а это — та же нейросеть, но поверх нынешнего состояния: сколько раз нажмут, столько и пройдёт
+$('#retouch-refine').onclick = () => applyRetouch('refine', 0, 0);
 $('#cutout-engine').onchange = () => refreshModel(true);
 $('#model-download').onclick = downloadModel;
 $('#retouch-undo').onclick = undoRetouch;

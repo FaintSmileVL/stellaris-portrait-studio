@@ -1060,11 +1060,13 @@ public class Api {
         if (piece == null) {
             return Response.error("фигура не найдена — разберите листы заново");
         }
-        if (rawX == null || rawY == null) {
+        String what = mode == null ? "erase" : mode;
+        // нейросети всё равно, куда щёлкнули: она смотрит на фигуру целиком
+        if ((rawX == null || rawY == null) && !what.equals("neural") && !what.equals("refine")) {
             return Response.error("нужна точка");
         }
-        int x = Integer.parseInt(rawX);
-        int y = Integer.parseInt(rawY);
+        int x = rawX == null ? 0 : Integer.parseInt(rawX);
+        int y = rawY == null ? 0 : Integer.parseInt(rawY);
         int width = rawWidth == null ? 0 : Integer.parseInt(rawWidth);
         int height = rawHeight == null ? 0 : Integer.parseInt(rawHeight);
         int tolerance = rawTolerance == null ? Retouch.TOLERANCE : Integer.parseInt(rawTolerance);
@@ -1072,7 +1074,7 @@ public class Api {
         BufferedImage before = piece.image;
         int[] wasAt = {piece.x, piece.y};                // куда возвращаться, если правку отменят
         BufferedImage after;
-        switch (mode == null ? "erase" : mode) {
+        switch (what) {
             case "keep":
                 after = settle(piece, Retouch.keep(before, x, y));
                 break;
@@ -1082,6 +1084,9 @@ public class Api {
                 break;
             case "neural":
                 after = settle(piece, neural(piece));
+                break;
+            case "refine":
+                after = settle(piece, segmenter().refine(before, NEURAL_CUT));
                 break;
             case "crop":
                 after = settle(piece, Retouch.crop(before, x, y, width, height));
