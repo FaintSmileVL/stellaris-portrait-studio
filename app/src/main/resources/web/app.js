@@ -437,8 +437,8 @@ function renderSlotGrid() {
     body.append(grid);
 }
 
-/** Второй уровень: все портреты одного слота. */
-function openOneSlot(slot) {
+/** Второй уровень: все портреты одного слота и то, кому из ролей они достаются. */
+async function openOneSlot(slot) {
     const body = $('#slot-body');
     body.innerHTML = '';
     const back = document.createElement('button');
@@ -449,6 +449,10 @@ function openOneSlot(slot) {
     head.append(back, document.createTextNode(' ' + slot.name
         + (slot.covered ? ` — ${slot.count}` : ' — ' + t('slot.empty'))));
     body.append(head);
+
+    if (slot.covered) {
+        await renderRoles(body, slot.name);
+    }
 
     const grid = document.createElement('div');
     grid.className = 'grid';
@@ -465,6 +469,77 @@ function openOneSlot(slot) {
         grid.append(figure);
     });
     body.append(grid);
+}
+
+/**
+ * Роли слота: правитель, командующий, чиновник, учёный, посланник и население. Ваниль различает
+ * их одеждой на одной модели, у плоских картинок для этого есть условия внутри группы.
+ */
+async function renderRoles(body, slot) {
+    const data = await api('roles', {slot: slot});
+    const box = document.createElement('div');
+    box.className = 'roles';
+    const title = document.createElement('div');
+    title.className = 'hint';
+    title.textContent = t(data.applied ? 'roles.applied' : 'roles.suggested');
+    box.append(title);
+
+    const chosen = {};
+    const grid = document.createElement('div');
+    grid.className = 'grid roles-grid';
+    data.roles.forEach(role => {
+        chosen[role.role] = role.portraits.slice();
+        const figure = document.createElement('figure');
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        const face = data.portraits.find(p => p.name === role.portraits[0]) || data.portraits[0];
+        img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(face.path)}`;
+        img.onmouseenter = () => showZoom(img, face.path);
+        img.onmouseleave = hideZoom;
+
+        const caption = document.createElement('figcaption');
+        caption.textContent = t('role.' + role.role);
+        const picker = document.createElement('select');
+        // население берёт всё, что осталось: одним выпадающим списком его не задать
+        if (role.role === 'pop') {
+            picker.disabled = true;
+            const option = document.createElement('option');
+            option.textContent = `${role.portraits.length} ${t('roles.rest')}`;
+            picker.append(option);
+        } else {
+            data.portraits.forEach(portrait => {
+                const option = document.createElement('option');
+                option.value = portrait.name;
+                option.textContent = portrait.name;
+                option.selected = portrait.name === role.portraits[0];
+                picker.append(option);
+            });
+            picker.onchange = () => {
+                chosen[role.role] = [picker.value];
+                const picked = data.portraits.find(p => p.name === picker.value);
+                img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(picked.path)}`;
+                img.onmouseenter = () => showZoom(img, picked.path);
+            };
+        }
+        figure.append(img, caption, picker);
+        grid.append(figure);
+    });
+    box.append(grid);
+
+    const apply = document.createElement('button');
+    apply.className = 'small primary';
+    apply.textContent = t('action.applyRoles');
+    apply.title = t('tip.applyRoles');
+    apply.onclick = () => planRoles(slot, chosen);
+    box.append(apply);
+    body.append(box);
+}
+
+async function planRoles(slot, chosen) {
+    const map = Object.entries(chosen)
+        .filter(([role]) => role !== 'pop')
+        .map(([role, names]) => `${role}:${names.join(',')}`).join('|');
+    showPlan(await api('plan/roles', {slot: slot, map: map}));
 }
 
 function pickSlot(name, picked) {

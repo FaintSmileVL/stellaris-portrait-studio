@@ -17,6 +17,7 @@ import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
+import org.stellaris.portraitstudio.core.ops.RoleSplitter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
 
 import javax.imageio.ImageIO;
@@ -118,6 +119,10 @@ public class Api {
                 return planFix();
             case "plan/duplicates":
                 return planDuplicates(query.get("only"), query.get("renumber"));
+            case "roles":
+                return roles(query.get("slot"));
+            case "plan/roles":
+                return planRoles(query.get("slot"), query.get("map"));
             case "plan/import":
                 return planImport(query.get("from"), query.get("name"), query.get("slot"),
                         query.get("files"));
@@ -264,6 +269,71 @@ public class Api {
                 .field("version", GameLocator.readGameVersion(gameDir))
                 .strings("also", companionPaths)
                 .end());
+    }
+
+    /**
+     * Кто из портретов слота достаётся какой роли. Отдаём то, что уже лежит в моде, а если
+     * раскладки ещё нет — предложение: по лицу на роль, остальное населению.
+     */
+    private Response roles(String slot) throws IOException {
+        if (!session.ready()) {
+            return Response.error("сначала выберите игру и мод");
+        }
+        if (slot == null) {
+            return Response.error("нужно имя слота");
+        }
+        RoleSplitter splitter = new RoleSplitter(session.gameDir(), session.modDir(), Session.FILE_PREFIX);
+        List<String> portraits = splitter.portraitsOf(slot);
+        Map<String, List<String>> assignment = splitter.readAssignment(slot);
+        boolean applied = !assignment.isEmpty();
+        if (!applied) {
+            assignment = splitter.suggest(portraits);
+        }
+
+        Map<Path, PortraitData> sources = readModAndCompanions();
+        List<String> faces = new ArrayList<>();
+        for (String portrait : portraits) {
+            Path texture = texturePath(sources, portrait);
+            faces.add(Json.object()
+                    .field("name", portrait)
+                    .field("path", texture == null ? null : texture.toString())
+                    .end());
+        }
+        List<String> byRole = new ArrayList<>();
+        for (String role : RoleSplitter.roles()) {
+            byRole.add(Json.object()
+                    .field("role", role)
+                    .strings("portraits", assignment.getOrDefault(role, List.of()))
+                    .end());
+        }
+        return Response.json(Json.object()
+                .field("slot", slot)
+                .field("applied", applied)
+                .raw("portraits", Json.array(faces))
+                .raw("roles", Json.array(byRole))
+                .end());
+    }
+
+    /** @param map раскладка вида {@code роль:имя,имя|роль:имя}; пусто — разложить самому */
+    private Response planRoles(String slot, String map) throws IOException {
+        if (!session.ready()) {
+            return Response.error("сначала выберите игру и мод");
+        }
+        if (slot == null) {
+            return Response.error("нужно имя слота");
+        }
+        Map<String, List<String>> assignment = new LinkedHashMap<>();
+        if (map != null && !map.isEmpty()) {
+            for (String pair : map.split("\\|")) {
+                int colon = pair.indexOf(':');
+                if (colon > 0) {
+                    assignment.put(pair.substring(0, colon),
+                            Arrays.asList(pair.substring(colon + 1).split(",")));
+                }
+            }
+        }
+        return planResponse(new RoleSplitter(session.gameDir(), session.modDir(), Session.FILE_PREFIX)
+                .plan(slot, assignment));
     }
 
     /** Разнообразие одного набора: лица, наряды и их произведение — вместе с именем набора. */

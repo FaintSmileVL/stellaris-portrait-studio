@@ -267,6 +267,13 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
 }
 .grid.slots figcaption input { display: inline-block; width: auto; margin: 0 4px 0 0; }
 
+/* Роли слота: у каждой своё лицо, и его можно поменять на месте. */
+.roles { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 14px; }
+.roles .hint { margin: 0 0 8px; }
+.grid.roles-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); margin-bottom: 10px; }
+.grid.roles-grid figcaption { color: var(--text); font-size: 12px; margin-bottom: 3px; }
+.grid.roles-grid select { width: 100%; background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 4px; padding: 3px; font-size: 11px; }
+
 .grid.pickable { user-select: none; }
 .grid.pickable figure { cursor: pointer; border: 1px solid transparent; border-radius: 5px; padding: 3px; }
 .grid.pickable figure:hover { border-color: var(--line); }
