@@ -13,6 +13,7 @@ import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
+import org.stellaris.portraitstudio.core.ops.RoleSplitter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
 
 import java.io.IOException;
@@ -41,6 +42,7 @@ public class Cli {
             "  dedupe --mod DIR [--apply]           убрать копии: уходит та, что нашлась позже",
             "  fill --mod DIR --set NAME [--slots a,b] [--apply]",
             "  fix --mod DIR [--apply]              подмена ванильных портретов-моделей",
+            "  roles --mod DIR --slot NAME [--apply]  свои портреты правителю, учёному, адмиралу",
             "  import --mod DIR --from DIR --name NAME --slot SLOT [--apply]",
             "  restore --mod DIR [--stamp NAME] [--apply]   вернуть мод к состоянию до правки",
             "",
@@ -99,6 +101,9 @@ public class Cli {
                         .plan(options.get("set"), split(options.get("slots"))), modDir, apply);
             case "fix":
                 return execute(new OverrideGenerator(gameDir, modDir, Session.FILE_PREFIX).plan(), modDir, apply);
+            case "roles":
+                return execute(new RoleSplitter(modDir, Session.FILE_PREFIX).plan(options.get("slot")),
+                        modDir, apply);
             case "import":
                 return execute(new PortraitSetImporter(modDir, Session.FILE_PREFIX)
                         .plan(Paths.get(options.get("from")), options.get("name"), options.get("slot")),
