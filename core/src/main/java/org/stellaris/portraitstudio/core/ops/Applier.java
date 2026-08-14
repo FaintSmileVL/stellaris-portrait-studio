@@ -89,6 +89,7 @@ public class Applier {
                     if (Files.deleteIfExists(target)) {
                         manifest.add(DELETED + " " + relative(target));
                         deleted++;
+                        removeEmptyFolders(target.getParent());
                     }
                     break;
             }
@@ -170,6 +171,24 @@ public class Applier {
             }
         }
         return entries;
+    }
+
+    /**
+     * Убирает опустевшие папки вверх по дереву. После перекладки картинок иначе остаются десятки
+     * пустых каталогов, а откат их не восстановит — пустую папку не во что записать.
+     */
+    private void removeEmptyFolders(Path folder) throws IOException {
+        Path root = modDir.toAbsolutePath().normalize();
+        Path at = folder == null ? null : folder.toAbsolutePath().normalize();
+        while (at != null && at.startsWith(root) && !at.equals(root)) {
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(at)) {
+                if (stream.iterator().hasNext()) {
+                    return;
+                }
+            }
+            Files.deleteIfExists(at);
+            at = at.getParent();
+        }
     }
 
     private String relative(Path target) {

@@ -245,10 +245,18 @@ public class PortraitScanner {
             if (!context.isBlock()) {
                 continue;
             }
+            boolean adds = false;
+            boolean clears = false;
             for (ParadoxNode block : context.children()) {
-                if ("add".equals(block.key()) && block.firstByKey("portraits") != null) {
-                    return true;
+                if (block.firstByKey("portraits") == null) {
+                    continue;
                 }
+                adds |= "add".equals(block.key());
+                clears |= "set".equals(block.key());
+            }
+            // add после set — обычное дело: set вытеснил ваниль, add дописал остальное своё
+            if (adds && !clears) {
+                return true;
             }
         }
         return false;

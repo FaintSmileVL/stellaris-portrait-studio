@@ -13,6 +13,7 @@ import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
+import org.stellaris.portraitstudio.core.ops.Reorganizer;
 import org.stellaris.portraitstudio.core.ops.RoleSplitter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
 
@@ -40,6 +41,7 @@ public class Cli {
             "  audit --mod DIR [--also DIR]         покрытие слотов и найденные проблемы",
             "  duplicates --mod DIR                 картинки-дубликаты по содержимому",
             "  dedupe --mod DIR [--apply]           убрать копии: уходит та, что нашлась позже",
+            "  reorganize --mod DIR [--apply]       разложить картинки по классам, наборам и слотам",
             "  fill --mod DIR --set NAME [--slots a,b] [--apply]",
             "  fix --mod DIR [--apply]              подмена ванильных портретов-моделей",
             "  roles --mod DIR --slot NAME [--apply]  свои портреты правителю, учёному, адмиралу",
@@ -96,6 +98,8 @@ public class Cli {
                 return duplicates(gameDir, modDir);
             case "dedupe":
                 return dedupe(gameDir, modDir, apply);
+            case "reorganize":
+                return execute(new Reorganizer(gameDir, modDir).plan(), modDir, apply);
             case "fill":
                 return execute(new SlotDistributor(gameDir, modDir, Session.FILE_PREFIX)
                         .plan(options.get("set"), split(options.get("slots"))), modDir, apply);
