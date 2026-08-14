@@ -103,8 +103,10 @@ public class Cli {
                 return execute(new OverrideGenerator(gameDir, modDir, Session.FILE_PREFIX).plan(), modDir, apply);
             case "roles": {
                 RoleSplitter splitter = new RoleSplitter(gameDir, modDir, Session.FILE_PREFIX);
-                ChangeSet plan = options.containsKey("probe")
-                        ? splitter.probe(options.get("slot")) : splitter.plan(options.get("slot"));
+                String slot = options.get("slot");
+                String probe = options.get("probe");
+                ChangeSet plan = probe == null ? splitter.plan(slot)
+                        : "classes".equals(probe) ? splitter.probeClasses(slot) : splitter.probe(slot);
                 return execute(plan, modDir, apply);
             }
             case "import":

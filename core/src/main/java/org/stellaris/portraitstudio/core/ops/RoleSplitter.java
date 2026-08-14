@@ -183,6 +183,39 @@ public class RoleSplitter {
         return changeSet.add(Change.text(fileOf(slot), text.toString()));
     }
 
+    /**
+     * Вторая проверка: различает ли игра классы лидеров внутри одного контекста.
+     * <p>
+     * В leader кладём только условные списки, по лицу на класс, и ничего общего. Разные лица у
+     * командующего, чиновника, учёного и посланника означают, что leader_class в группе работает;
+     * одинаковые — что различать роли этим способом нельзя.
+     */
+    public ChangeSet probeClasses(String slot) throws IOException {
+        ChangeSet changeSet = new ChangeSet("Проверка классов лидеров на слоте " + slot);
+        List<String> portraits = portraitsOf(slot);
+        if (portraits.size() < LEADER_ROLES.size()) {
+            changeSet.note("Нужно хотя бы " + LEADER_ROLES.size() + " портрета в слоте");
+            return changeSet;
+        }
+
+        StringBuilder text = new StringBuilder();
+        text.append("# Проверка: различает ли группа классы лидеров.\n");
+        text.append("# Сгенерировано Stellaris Portrait Studio.\n");
+        text.append("portrait_groups = {\n\t").append(slot).append(" = {\n");
+        text.append("\t\tdefault = ").append(portraits.get(0)).append("\n");
+        text.append("\t\tleader = {\n");
+        for (int at = 0; at < LEADER_ROLES.size(); at++) {
+            String role = LEADER_ROLES.get(at);
+            String face = portraits.get(at);
+            text.append("\t\t\tset = { trigger = { leader_class = ").append(role)
+                    .append(" } portraits = { ").append(face).append(" } }\n");
+            changeSet.note(role + ": " + face);
+        }
+        text.append("\t\t}\n\t}\n}\n");
+        changeSet.note("Смотрите в игре: у командующего, чиновника, учёного и посланника — разные лица или одно");
+        return changeSet.add(Change.text(fileOf(slot), text.toString()));
+    }
+
     private Path fileOf(String slot) {
         return modDir.resolve(PortraitScanner.PORTRAITS_DIR).resolve(filePrefix + "roles_" + slot + ".txt");
     }
