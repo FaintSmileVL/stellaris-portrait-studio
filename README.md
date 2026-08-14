@@ -99,8 +99,13 @@ tool created are removed, files it overwrote or deleted come back. The same list
 
 ## Status
 
-Version 1.0, tested against Stellaris 4.4.6 on a mod of 2970 portraits. The interface speaks ten
+Version 1.2, tested against Stellaris 4.4.6 on a mod of 2970 portraits. The interface speaks ten
 languages and follows the system one.
+
+Since 1.0 the tool also makes the portraits, not just arranges them. 1.1 added cutting figures out
+of art sheets and fixing them up by clicking; 1.2 added the neural net for the sheets colour cannot
+read. On the 46 sheets it was written against, 30 come out best from the colour pass and 16 from the
+model — the choice is per sheet, and both are one button apart.
 
 What the probes established about portrait groups, since the wiki still documents 3.3:
 
