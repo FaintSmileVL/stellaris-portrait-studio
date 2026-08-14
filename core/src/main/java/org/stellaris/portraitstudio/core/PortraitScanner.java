@@ -26,6 +26,10 @@ import java.util.stream.Stream;
 public class PortraitScanner {
     public static final String PORTRAIT_SETS_DIR = "common/portrait_sets";
     public static final String PORTRAITS_DIR = "gfx/portraits/portraits";
+    public static final String PORTRAIT_CATEGORIES_DIR = "common/portrait_categories";
+    public static final String ASSET_SELECTORS_DIR = "gfx/portraits/asset_selectors";
+
+    private static final Pattern TEXTURE_PATH = Pattern.compile("\"([^\"]+\\.dds)\"");
 
     /** Где скрипты задают портрет по имени: прескриптованные империи, инициализаторы, события. */
     private static final List<String> SCRIPT_DIRS =
@@ -79,6 +83,55 @@ public class PortraitScanner {
                 collectSlots(child, into);
             }
         }
+    }
+
+    /**
+     * Наборы, которые игрок видит в конструкторе империи. Всё остальное из portrait_sets —
+     * мародёры, анклавы, недоразвитые виды — ему недоступно, и мерить по ним нечего.
+     */
+    public static Set<String> readPlayableSets(Path root) throws IOException {
+        Set<String> playable = new LinkedHashSet<>();
+        Path dir = root.resolve(PORTRAIT_CATEGORIES_DIR);
+        if (!Files.isDirectory(dir)) {
+            return playable;
+        }
+        for (Path file : listTxt(dir)) {
+            for (ParadoxNode category : ParadoxParser.parse(file).children()) {
+                ParadoxNode sets = category.firstByKey("sets");
+                if (sets == null) {
+                    continue;
+                }
+                for (ParadoxNode entry : sets.children()) {
+                    if (entry.key() == null && entry.scalar() != null) {
+                        playable.add(entry.scalar());
+                    }
+                }
+            }
+        }
+        return playable;
+    }
+
+    /**
+     * Сколько нарядов в каждом наборе одежды: селектор — это скрипт, который выдаёт текстуру
+     * костюма по роли персонажа, и число разных текстур в нём и есть число обликов одной модели.
+     */
+    public static Map<String, Integer> readOutfitCounts(Path root) throws IOException {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        Path dir = root.resolve(ASSET_SELECTORS_DIR);
+        if (!Files.isDirectory(dir)) {
+            return counts;
+        }
+        for (Path file : listTxt(dir)) {
+            String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+            Set<String> textures = new LinkedHashSet<>();
+            Matcher matcher = TEXTURE_PATH.matcher(text);
+            while (matcher.find()) {
+                textures.add(matcher.group(1));
+            }
+            String name = file.getFileName().toString().replaceFirst("\\.txt$", "");
+            counts.put(name, textures.size());
+        }
+        return counts;
     }
 
     /**
@@ -145,6 +198,7 @@ public class PortraitScanner {
                     String clothes = portrait.valueOf("clothes_selector");
                     if (clothes != null && !clothes.equals("no_texture")) {
                         data.outfits.add(clothes);
+                        data.clothesOf.put(portrait.key(), clothes);
                     }
                     String texture = portrait.valueOf("texturefile");
                     if (texture == null) {

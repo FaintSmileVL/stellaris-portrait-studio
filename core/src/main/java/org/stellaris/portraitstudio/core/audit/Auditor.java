@@ -8,6 +8,7 @@ import org.stellaris.portraitstudio.core.Progress;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,8 +87,52 @@ public class Auditor {
 
         report.portraitsPerSlot(perSlot(allSlots, mod), animatedSlots(allSlots, vanilla));
         report.vanillaLooks(vanilla.models.size(), vanilla.outfits.size());
+        countLooksPerSet(report, vanilla);
         collectIssues(report, mod, vanilla, known, allSlots, scripted);
         return report;
+    }
+
+    /**
+     * Сколько обликов даёт игроку один набор: лиц в наборе, помноженное на число нарядов, которыми
+     * их переодевают. Считаем только по наборам из конструктора империи — мародёров и анклавы
+     * игрок не выбирает, а их бедность утянула бы медиану вниз.
+     */
+    private void countLooksPerSet(AuditReport report, PortraitData vanilla) throws IOException {
+        Set<String> playable = PortraitScanner.readPlayableSets(gameDir);
+        Map<String, Integer> outfitCounts = PortraitScanner.readOutfitCounts(gameDir);
+        List<AuditReport.SetLooks> looks = new ArrayList<>();
+
+        for (PortraitSet set : PortraitScanner.readPortraitSets(gameDir)) {
+            if (!playable.contains(set.name()) || set.slots().isEmpty()) {
+                continue;
+            }
+            List<Integer> perSlot = new ArrayList<>();
+            for (String slot : set.slots()) {
+                perSlot.add(outfitsOf(slot, vanilla, outfitCounts));
+            }
+            perSlot.sort(Integer::compare);
+            looks.add(new AuditReport.SetLooks(set.name(), set.slots().size(),
+                    perSlot.get(perSlot.size() / 2)));
+        }
+        if (looks.isEmpty()) {
+            return;
+        }
+        looks.sort(Comparator.comparingInt(AuditReport.SetLooks::looks));
+        report.looksPerSet(looks.size(), looks.get(looks.size() / 2), looks.get(looks.size() - 1));
+    }
+
+    /** Число нарядов слота: у слота-группы берём одежду портретов, которые он показывает. */
+    private static int outfitsOf(String slot, PortraitData vanilla, Map<String, Integer> counts) {
+        String selector = vanilla.clothesOf.get(slot);
+        if (selector == null) {
+            for (String portrait : vanilla.portraitsOf(slot)) {
+                selector = vanilla.clothesOf.get(portrait);
+                if (selector != null) {
+                    break;
+                }
+            }
+        }
+        return selector == null ? 1 : Math.max(1, counts.getOrDefault(selector, 1));
     }
 
     /** Медиана числа портретов в слотах, которые мод закрыл: пустые слоты смазали бы картину. */

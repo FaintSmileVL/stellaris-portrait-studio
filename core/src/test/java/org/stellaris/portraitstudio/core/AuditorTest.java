@@ -49,6 +49,21 @@ class AuditorTest {
     }
 
     @Test
+    void measuresWhatOneSetGivesThePlayer() throws IOException {
+        AuditReport report = report();
+
+        // в конструкторе империи доступен один набор — mammalians, три слота
+        assertEquals(1, report.playableSets());
+        assertEquals("mammalians", report.typicalSet().set);
+        assertEquals(3, report.typicalSet().faces);
+        // mam1 и mam4 одеты набором из трёх текстур, mam9 не одет вовсе: медиана 3
+        assertEquals(3, report.typicalSet().outfits);
+        assertEquals(9, report.typicalSet().looks());
+        // набор один, поэтому он же и самый богатый
+        assertEquals("mammalians", report.richestSet().set);
+    }
+
+    @Test
     void findsMissingImageFile() throws IOException {
         List<Issue> issues = report().issuesOf(Issue.Type.BROKEN_TEXTURE);
         assertEquals(1, issues.size());

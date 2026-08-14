@@ -25,6 +25,8 @@ public class PortraitData {
      * показывается в костюме правителя, учёного или адмирала — по роли персонажа.
      */
     public final Set<String> outfits = new TreeSet<>();
+    /** Портрет -> его набор одежды: по нему считается, сколько обликов даёт один слот. */
+    public final Map<String, String> clothesOf = new LinkedHashMap<>();
     /** Имя портрета -> путь к картинке относительно корня мода. */
     public final Map<String, String> textures = new LinkedHashMap<>();
     /** Группа -> портреты, которые она показывает. */
@@ -55,6 +57,7 @@ public class PortraitData {
         entities.addAll(other.entities);
         models.addAll(other.models);
         outfits.addAll(other.outfits);
+        clothesOf.putAll(other.clothesOf);
         textures.putAll(other.textures);
         groupPortraits.putAll(other.groupPortraits);
         groupDefaults.putAll(other.groupDefaults);

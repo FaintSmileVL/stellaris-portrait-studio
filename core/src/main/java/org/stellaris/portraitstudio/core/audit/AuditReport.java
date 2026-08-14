@@ -27,6 +27,51 @@ public class AuditReport {
         this.vanillaOutfits = outfits;
     }
 
+    private int playableSets;
+    private SetLooks typical;
+    private SetLooks richest;
+
+    /**
+     * Сколько разных обликов даёт один набор: лица, помноженные на наряды, которыми их переодевают.
+     * Держим вместе с именем набора — три медианы по отдельности не сошлись бы в произведение.
+     */
+    public static class SetLooks {
+        public final String set;
+        public final int faces;
+        public final int outfits;
+
+        SetLooks(String set, int faces, int outfits) {
+            this.set = set;
+            this.faces = faces;
+            this.outfits = outfits;
+        }
+
+        public int looks() {
+            return faces * outfits;
+        }
+    }
+
+    /** Наборов, которые игрок выбирает в конструкторе империи. */
+    public int playableSets() {
+        return playableSets;
+    }
+
+    /** Набор с медианным разнообразием: на него и похоже большинство. */
+    public SetLooks typicalSet() {
+        return typical;
+    }
+
+    /** Самый богатый набор: верхняя планка того, что даёт игра. */
+    public SetLooks richestSet() {
+        return richest;
+    }
+
+    void looksPerSet(int sets, SetLooks typical, SetLooks richest) {
+        this.playableSets = sets;
+        this.typical = typical;
+        this.richest = richest;
+    }
+
     /** Медиана числа портретов в слоте, закрытом модом: насколько разнообразен выбор внутри слота. */
     public int modPerSlot() {
         return modPerSlot;

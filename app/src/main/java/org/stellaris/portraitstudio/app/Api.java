@@ -266,6 +266,16 @@ public class Api {
                 .end());
     }
 
+    /** Разнообразие одного набора: лица, наряды и их произведение — вместе с именем набора. */
+    private static String looks(AuditReport.SetLooks set) {
+        return set == null ? "null" : Json.object()
+                .field("set", set.set)
+                .field("faces", set.faces)
+                .field("outfits", set.outfits)
+                .field("looks", set.looks())
+                .end();
+    }
+
     /** Выбранный мод и его соседи — в порядке, в котором их читает игра. */
     private List<Path> modAndCompanions() {
         List<Path> dirs = new ArrayList<>();
@@ -330,6 +340,9 @@ public class Api {
                 .field("animatedSlots", report.animatedSlots())
                 .field("vanillaModels", report.vanillaModels())
                 .field("vanillaOutfits", report.vanillaOutfits())
+                .field("playableSets", report.playableSets())
+                .raw("typicalSet", looks(report.typicalSet()))
+                .raw("richestSet", looks(report.richestSet()))
                 .raw("coverage", Json.array(coverage))
                 .raw("issues", Json.array(issues))
                 .end());

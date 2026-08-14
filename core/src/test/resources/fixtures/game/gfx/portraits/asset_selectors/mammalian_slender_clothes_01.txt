@@ -1,0 +1,9 @@
+# Селектор одежды: та же модель показывается в костюме по роли персонажа.
+mammalian_slender_clothes_01 = {
+	default = "gfx/models/portraits/mammalian/mammalian_01_outfit_ruler.dds"
+
+	pop = {
+		default = "gfx/models/portraits/mammalian/mammalian_01_outfit_governor.dds"
+		"gfx/models/portraits/mammalian/mammalian_01_outfit_scientist.dds" = { is_pop_category = specialist }
+	}
+}

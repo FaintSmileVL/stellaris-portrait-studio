@@ -1,0 +1,7 @@
+mammalian_slender_clothes_02 = {
+	default = "gfx/models/portraits/mammalian/mammalian_02_outfit_ruler.dds"
+
+	leader = {
+		"gfx/models/portraits/mammalian/mammalian_02_outfit_admiral.dds" = { leader_class = admiral }
+	}
+}
