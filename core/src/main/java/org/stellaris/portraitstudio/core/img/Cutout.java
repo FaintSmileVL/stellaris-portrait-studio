@@ -20,12 +20,18 @@ public final class Cutout {
     public static final int TOLERANCE = 30;
     /** Куски мельче этой доли листа — подписи, точки, брызги: в портреты они не годятся. */
     public static final double MIN_PART = 0.02;
+    /** Ниже этого допуска не опускаемся: даже у ровного листа края фигур слегка размыты. */
+    private static final int MIN_TOLERANCE = 8;
     /** За этой границей отличия от фона пиксель уже полностью непрозрачен. */
     private static final int SOFT = 3;
     /** Ниже этой прозрачности край не опускаем: нулевая рвёт тонкие места фигуры на куски. */
     private static final int MIN_ALPHA = 16;
     /** Кусок, заполнивший свой прямоугольник плотнее, — не фигура, а вставленное фото. */
     private static final double BLOCK = 0.95;
+    /** На сколько пикселей вглубь снимается полутон у границы фона. */
+    private static final int CREEP = 5;
+    /** Соседи пикселя: по диагонали не ходим, иначе фигуры цепляются углами. */
+    private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     private Cutout() {
     }
@@ -55,6 +61,31 @@ public final class Cutout {
     }
 
     /**
+     * Подбирает допуск по самому листу. Общий допуск в 30 единиц — это много: белое платье или
+     * светлые волосы отличаются от серого листа всего на два десятка, и заливка съедает их вместе
+     * с фоном. Фон при этом почти не шумит, так что мерка берётся с него самого — по рамке в
+     * несколько пикселей, а от фигур, заходящих на край, спасает четверть отброшенных значений.
+     *
+     * @return допуск от {@value MIN_TOLERANCE} до {@value TOLERANCE}
+     */
+    public static int toleranceOf(BufferedImage image, int background) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int band = Math.max(1, Math.min(3, Math.min(width, height) / 2));
+        List<Integer> diffs = new ArrayList<>();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (x < band || y < band || x >= width - band || y >= height - band) {
+                    diffs.add(distance(image.getRGB(x, y), background));
+                }
+            }
+        }
+        diffs.sort(Comparator.naturalOrder());
+        int noise = diffs.get(diffs.size() * 3 / 4);
+        return Math.max(MIN_TOLERANCE, Math.min(TOLERANCE, noise * 2 + 6));
+    }
+
+    /**
      * @return копия с прозрачным фоном; исходник не меняется
      * <p>
      * Край фигуры нарисован со сглаживанием: пиксели контура наполовину состоят из цвета листа.
@@ -76,11 +107,13 @@ public final class Cutout {
         }
         while (!queue.isEmpty()) {
             int[] point = queue.poll();
-            for (int[] step : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            for (int[] step : STEPS) {
                 seed(image, outside, queue, point[0] + step[0], point[1] + step[1],
                         background, tolerance);
             }
         }
+
+        creep(image, outside, background, Math.min(TOLERANCE, tolerance * SOFT));
 
         BufferedImage cut = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < height; y++) {
@@ -97,47 +130,30 @@ public final class Cutout {
         return cut;
     }
 
-    /** Связные куски рисунка, крупные — первыми. Каждый обрезан по своим краям. */
+    /**
+     * Отдельные фигуры рисунка, крупные — первыми. Каждая обрезана по своим краям.
+     * <p>
+     * Делить по одному лишь касанию нельзя: между соседними фигурами на листе остаётся тень или
+     * недоснятый градиент, и через такую перемычку в один кусок склеиваются двое персонажей.
+     * Поэтому фигуры считаются по «ядру» — картинке, ужатой внутрь на несколько пикселей, где
+     * перемычки уже разорваны. Затем ядра разрастаются обратно, и каждый спорный пиксель достаётся
+     * тому ядру, до которого ближе.
+     */
     public static List<BufferedImage> parts(BufferedImage cut, double minPart) {
         int width = cut.getWidth();
         int height = cut.getHeight();
-        int[] label = new int[width * height];
-        List<int[]> boxes = new ArrayList<>();          // x0, y0, x1, y1, площадь
-
+        boolean[] solid = new boolean[width * height];
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                int at = y * width + x;
-                if (label[at] != 0 || (cut.getRGB(x, y) >>> 24) == 0) {
-                    continue;
-                }
-                int mark = boxes.size() + 1;
-                int[] box = {x, y, x, y, 0};
-                Deque<int[]> queue = new ArrayDeque<>();
-                queue.add(new int[]{x, y});
-                label[at] = mark;
-                while (!queue.isEmpty()) {
-                    int[] point = queue.poll();
-                    box[0] = Math.min(box[0], point[0]);
-                    box[1] = Math.min(box[1], point[1]);
-                    box[2] = Math.max(box[2], point[0]);
-                    box[3] = Math.max(box[3], point[1]);
-                    box[4]++;
-                    for (int[] step : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                        int nx = point[0] + step[0];
-                        int ny = point[1] + step[1];
-                        if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
-                            continue;
-                        }
-                        int next = ny * width + nx;
-                        if (label[next] == 0 && (cut.getRGB(nx, ny) >>> 24) != 0) {
-                            label[next] = mark;
-                            queue.add(new int[]{nx, ny});
-                        }
-                    }
-                }
-                boxes.add(box);
+                solid[y * width + x] = (cut.getRGB(x, y) >>> 24) != 0;
             }
         }
+
+        int reach = Math.max(2, Math.min(6, Math.min(width, height) / 300));
+        int[] label = new int[width * height];
+        List<int[]> boxes = new ArrayList<>();          // x0, y0, x1, y1, площадь
+        markCores(shrink(solid, width, height, reach), label, boxes, width, height);
+        grow(label, solid, boxes, width, height);
 
         double sheet = (double) width * height;
         List<int[]> kept = new ArrayList<>();
@@ -170,6 +186,137 @@ public final class Cutout {
         return parts;
     }
 
+    /**
+     * Доедает мягкую тень у границы уже снятого фона: несколько шагов с большим допуском.
+     * <p>
+     * Строгий допуск оставляет вокруг фигур плёнку из полутонов, и через неё персонаж склеивается
+     * с соседним рисунком в один кусок. Просто поднять допуск нельзя — светлое платье отличается
+     * от серого листа не сильнее этой плёнки и исчезнет целиком. Спасает глубина: тень узкая и
+     * снимается за несколько шагов, а от большого поля одежды отъедается только кромка, которую
+     * всё равно сглаживает прозрачность края.
+     */
+    private static void creep(BufferedImage image, boolean[] outside, int background, int wide) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        Deque<int[]> front = new ArrayDeque<>();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (outside[y * width + x]) {
+                    front.add(new int[]{x, y});
+                }
+            }
+        }
+        for (int step = 0; step < CREEP && !front.isEmpty(); step++) {
+            Deque<int[]> next = new ArrayDeque<>();
+            for (int[] point : front) {
+                for (int[] move : STEPS) {
+                    int nx = point[0] + move[0];
+                    int ny = point[1] + move[1];
+                    if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+                        continue;
+                    }
+                    int at = ny * width + nx;
+                    if (!outside[at] && close(image.getRGB(nx, ny), background, wide)) {
+                        outside[at] = true;
+                        next.add(new int[]{nx, ny});
+                    }
+                }
+            }
+            front = next;
+        }
+    }
+
+    /** Ужимает рисунок внутрь: перемычка тоньше двух радиусов при этом рвётся. */
+    private static boolean[] shrink(boolean[] solid, int width, int height, int reach) {
+        boolean[] core = solid.clone();
+        for (int step = 0; step < reach; step++) {
+            boolean[] next = new boolean[core.length];
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    int at = y * width + x;
+                    next[at] = core[at]
+                            && (x > 0 && core[at - 1]) && (x + 1 < width && core[at + 1])
+                            && (y > 0 && core[at - width]) && (y + 1 < height && core[at + width]);
+                }
+            }
+            core = next;
+        }
+        return core;
+    }
+
+    /** Нумерует ядра: каждое связное пятно ужатой картинки — своя будущая фигура. */
+    private static void markCores(boolean[] core, int[] label, List<int[]> boxes,
+                                  int width, int height) {
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int at = y * width + x;
+                if (!core[at] || label[at] != 0) {
+                    continue;
+                }
+                int mark = boxes.size() + 1;
+                int[] box = {x, y, x, y, 0};
+                Deque<int[]> queue = new ArrayDeque<>();
+                queue.add(new int[]{x, y});
+                label[at] = mark;
+                while (!queue.isEmpty()) {
+                    int[] point = queue.poll();
+                    stretch(box, point[0], point[1]);
+                    for (int[] step : STEPS) {
+                        int nx = point[0] + step[0];
+                        int ny = point[1] + step[1];
+                        if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+                            continue;
+                        }
+                        int next = ny * width + nx;
+                        if (core[next] && label[next] == 0) {
+                            label[next] = mark;
+                            queue.add(new int[]{nx, ny});
+                        }
+                    }
+                }
+                boxes.add(box);
+            }
+        }
+    }
+
+    /** Возвращает ядрам съеденное: волна идёт от всех ядер сразу, поэтому делит поровну. */
+    private static void grow(int[] label, boolean[] solid, List<int[]> boxes,
+                             int width, int height) {
+        Deque<int[]> queue = new ArrayDeque<>();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (label[y * width + x] != 0) {
+                    queue.add(new int[]{x, y});
+                }
+            }
+        }
+        while (!queue.isEmpty()) {
+            int[] point = queue.poll();
+            int mark = label[point[1] * width + point[0]];
+            boxes.get(mark - 1)[4]++;
+            stretch(boxes.get(mark - 1), point[0], point[1]);
+            for (int[] step : STEPS) {
+                int nx = point[0] + step[0];
+                int ny = point[1] + step[1];
+                if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+                    continue;
+                }
+                int next = ny * width + nx;
+                if (solid[next] && label[next] == 0) {
+                    label[next] = mark;
+                    queue.add(new int[]{nx, ny});
+                }
+            }
+        }
+    }
+
+    private static void stretch(int[] box, int x, int y) {
+        box[0] = Math.min(box[0], x);
+        box[1] = Math.min(box[1], y);
+        box[2] = Math.max(box[2], x);
+        box[3] = Math.max(box[3], y);
+    }
+
     private static void seed(BufferedImage image, boolean[] outside, Deque<int[]> queue,
                              int x, int y, int background, int tolerance) {
         if (x < 0 || y < 0 || x >= image.getWidth() || y >= image.getHeight()) {
@@ -198,9 +345,7 @@ public final class Cutout {
     /** Чем ближе краевой пиксель к фону, тем он прозрачнее: так пропадает кайма от сглаживания. */
     private static int edgeAlpha(int rgb, int background, int tolerance) {
         int far = tolerance * SOFT;
-        int distance = Math.max(Math.abs(((rgb >> 16) & 0xFF) - ((background >> 16) & 0xFF)),
-                Math.max(Math.abs(((rgb >> 8) & 0xFF) - ((background >> 8) & 0xFF)),
-                        Math.abs((rgb & 0xFF) - (background & 0xFF))));
+        int distance = distance(rgb, background);
         if (distance >= far) {
             return 255;
         }
@@ -208,9 +353,13 @@ public final class Cutout {
     }
 
     private static boolean close(int left, int right, int tolerance) {
-        int dr = ((left >> 16) & 0xFF) - ((right >> 16) & 0xFF);
-        int dg = ((left >> 8) & 0xFF) - ((right >> 8) & 0xFF);
-        int db = (left & 0xFF) - (right & 0xFF);
-        return Math.abs(dr) <= tolerance && Math.abs(dg) <= tolerance && Math.abs(db) <= tolerance;
+        return distance(left, right) <= tolerance;
+    }
+
+    /** Насколько цвета расходятся: берём самый непохожий канал. */
+    private static int distance(int left, int right) {
+        return Math.max(Math.abs(((left >> 16) & 0xFF) - ((right >> 16) & 0xFF)),
+                Math.max(Math.abs(((left >> 8) & 0xFF) - ((right >> 8) & 0xFF)),
+                        Math.abs((left & 0xFF) - (right & 0xFF))));
     }
 }

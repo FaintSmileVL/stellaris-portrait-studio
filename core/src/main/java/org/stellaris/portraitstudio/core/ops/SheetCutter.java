@@ -6,6 +6,8 @@ import org.stellaris.portraitstudio.core.img.Images;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 
@@ -19,6 +21,39 @@ import java.util.Locale;
 public class SheetCutter {
     /** Если фоном оказалось меньше этой доли листа, значит фон не однотонный — не наш случай. */
     private static final double MIN_BACKGROUND = 0.15;
+    /** Подобрать допуск по самому листу. */
+    public static final int AUTO = 0;
+
+    /** Почему лист не разобран — код, чтобы интерфейс сказал это на своём языке. */
+    public static final String UNREADABLE = "unreadable";
+    public static final String BACKGROUND = "background";
+    public static final String EMPTY = "empty";
+
+    /** Разобранный лист: вырезанные фигуры либо причина, по которой ничего не вышло. */
+    public static class Sheet {
+        public final Path file;
+        public final String skipped;
+        public final int tolerance;
+        public final List<Piece> pieces;
+
+        Sheet(Path file, String skipped, int tolerance, List<Piece> pieces) {
+            this.file = file;
+            this.skipped = skipped;
+            this.tolerance = tolerance;
+            this.pieces = pieces;
+        }
+    }
+
+    /** Одна вырезанная фигура: имя будущего файла и сама картинка. */
+    public static class Piece {
+        public final String name;
+        public final BufferedImage image;
+
+        Piece(String name, BufferedImage image) {
+            this.name = name;
+            this.image = image;
+        }
+    }
 
     private final Path sourceDir;
     private final Path targetDir;
@@ -28,49 +63,91 @@ public class SheetCutter {
         this.targetDir = targetDir;
     }
 
-    public ChangeSet plan(double minPart) throws IOException {
+    /** Разбирает все листы папки, ничего не записывая: интерфейсу это нужно для предпросмотра. */
+    public List<Sheet> cut(int tolerance, double minPart) throws IOException {
+        List<Sheet> sheets = new ArrayList<>();
+        for (Path file : Images.listImages(sourceDir)) {
+            sheets.add(cut(file, tolerance, minPart));
+        }
+        return sheets;
+    }
+
+    /** Разбирает один лист. Нечитаемый файл — это не повод бросать всю папку. */
+    public static Sheet cut(Path file, int tolerance, double minPart) {
+        BufferedImage image;
+        try {
+            image = Images.read(file);
+        } catch (IOException | RuntimeException broken) {
+            return new Sheet(file, UNREADABLE, 0, List.of());
+        }
+        int background = Cutout.backgroundOf(image);
+        int used = tolerance == AUTO ? Cutout.toleranceOf(image, background) : tolerance;
+        BufferedImage transparent = Cutout.removeBackground(image, background, used);
+        // подобранный по шуму допуск бывает мал для листа с заметным градиентом: фон почти не
+        // снялся. Прежде чем сдаться, пробуем мягче — но только когда допуск подбирали мы сами
+        if (background(transparent) < MIN_BACKGROUND && tolerance == AUTO && used < Cutout.TOLERANCE) {
+            used = Cutout.TOLERANCE;
+            transparent = Cutout.removeBackground(image, background, used);
+        }
+        if (background(transparent) < MIN_BACKGROUND) {
+            return new Sheet(file, BACKGROUND, used, List.of());
+        }
+        List<BufferedImage> parts = Cutout.parts(transparent, minPart);
+        if (parts.isEmpty()) {
+            return new Sheet(file, EMPTY, used, List.of());
+        }
+
+        String base = file.getFileName().toString().replaceFirst("\\.[^.]+$", "");
+        List<Piece> pieces = new ArrayList<>();
+        for (int at = 0; at < parts.size(); at++) {
+            String name = parts.size() == 1 ? base + ".png"
+                    : String.format(Locale.ROOT, "%s_%02d.png", base, at);
+            pieces.add(new Piece(name, parts.get(at)));
+        }
+        return new Sheet(file, null, used, pieces);
+    }
+
+    /** Что записать: только отмеченные фигуры, если список задан, иначе все. */
+    public ChangeSet plan(List<Sheet> sheets, Collection<String> chosen) {
         ChangeSet changeSet = new ChangeSet("Вырезание портретов из листов");
-        List<Path> sheets = Images.listImages(sourceDir);
         if (sheets.isEmpty()) {
             changeSet.note("В папке нет картинок поддерживаемых форматов");
             return changeSet;
         }
-
         int cut = 0;
         int skipped = 0;
-        for (Path sheet : sheets) {
-            BufferedImage image;
-            try {
-                image = Images.read(sheet);
-            } catch (IOException broken) {
+        for (Sheet sheet : sheets) {
+            if (sheet.skipped != null) {
+                changeSet.note(reason(sheet.skipped) + ": " + sheet.file.getFileName());
                 skipped++;
                 continue;
             }
-            BufferedImage transparent = Cutout.removeBackground(image, Cutout.backgroundOf(image),
-                    Cutout.TOLERANCE);
-            if (background(transparent) < MIN_BACKGROUND) {
-                changeSet.note("Пропущен, фон не однотонный: " + sheet.getFileName());
-                skipped++;
-                continue;
-            }
-            List<BufferedImage> parts = Cutout.parts(transparent, minPart);
-            if (parts.isEmpty()) {
-                changeSet.note("Ничего не нашлось: " + sheet.getFileName());
-                skipped++;
-                continue;
-            }
-            String base = sheet.getFileName().toString().replaceFirst("\\.[^.]+$", "");
-            for (int at = 0; at < parts.size(); at++) {
-                String name = parts.size() == 1 ? base + ".png"
-                        : String.format(Locale.ROOT, "%s_%02d.png", base, at);
-                changeSet.add(Change.picture(targetDir.resolve(name), parts.get(at)));
-                cut++;
+            for (Piece piece : sheet.pieces) {
+                if (chosen == null || chosen.contains(piece.name)) {
+                    changeSet.add(Change.picture(targetDir.resolve(piece.name), piece.image));
+                    cut++;
+                }
             }
         }
-
         changeSet.note("Листов разобрано: " + (sheets.size() - skipped) + " из " + sheets.size());
         changeSet.note("Портретов вырезано: " + cut);
         return changeSet;
+    }
+
+    /** Разобрать папку и записать всё, что нашлось, — путь командной строки. */
+    public ChangeSet plan(double minPart) throws IOException {
+        return plan(cut(AUTO, minPart), null);
+    }
+
+    private static String reason(String skipped) {
+        switch (skipped) {
+            case BACKGROUND:
+                return "Пропущен, фон не однотонный";
+            case EMPTY:
+                return "Ничего не нашлось";
+            default:
+                return "Не удалось прочитать";
+        }
     }
 
     /** Какая доля листа оказалась прозрачной — по ней видно, был ли фон однотонным. */
