@@ -351,9 +351,9 @@ async function refreshAudit() {
 function renderCoverage() {
     const report = state.audit;
     $('#coverage-total').textContent = `${report.covered} / ${report.total} ${t('slots.covered')}`;
-    // сколько лиц в одном слоте: без ванильной цифры непонятно, много это или мало
-    $('#coverage-density').textContent = t('coverage.perSlot') + report.vanillaPerSlot
-        + t('coverage.perSlotMod') + (report.modPerSlot || '—');
+    // сколько лиц в слоте у мода — и почему такого счёта нет у ванили
+    $('#coverage-density').textContent = t('coverage.perSlot') + (report.modPerSlot || '—')
+        + '. ' + t('coverage.animated') + report.animatedSlots + t('coverage.animatedOf') + report.total;
     const body = $('#coverage-table tbody');
     body.innerHTML = '';
     report.coverage.forEach(set => {

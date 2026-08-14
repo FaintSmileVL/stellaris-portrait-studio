@@ -38,10 +38,10 @@ class AuditorTest {
     void countsHowManyPortraitsShareOneSlot() throws IOException {
         AuditReport report = report();
 
-        // ваниль: mam1 и mam9 — по одному портрету, mam4 — группа из двух
-        assertEquals(1, report.vanillaPerSlot());
         // мод: две группы по два портрета и слот, закрытый прямой подменой текстуры
         assertEquals(2, report.modPerSlot());
+        // за всеми тремя слотами набора в игре стоят модели, а не картинки
+        assertEquals(3, report.animatedSlots());
     }
 
     @Test

@@ -326,8 +326,8 @@ public class Api {
         return Response.json(Json.object()
                 .field("covered", report.coveredSlots())
                 .field("total", report.totalSlots())
-                .field("vanillaPerSlot", report.vanillaPerSlot())
                 .field("modPerSlot", report.modPerSlot())
+                .field("animatedSlots", report.animatedSlots())
                 .raw("coverage", Json.array(coverage))
                 .raw("issues", Json.array(issues))
                 .end());

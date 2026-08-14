@@ -7,22 +7,25 @@ import java.util.List;
 public class AuditReport {
     private final List<SetCoverage> coverage = new ArrayList<>();
     private final List<Issue> issues = new ArrayList<>();
-    private int vanillaPerSlot;
     private int modPerSlot;
+    private int animatedSlots;
 
-    /** Сколько портретов игра показывает в одном слоте — медиана по слотам, где ваниль что-то даёт. */
-    public int vanillaPerSlot() {
-        return vanillaPerSlot;
-    }
-
-    /** То же по слотам, которые закрыл мод: с чем сравнивать своё разнообразие. */
+    /** Медиана числа портретов в слоте, закрытом модом: насколько разнообразен выбор внутри слота. */
     public int modPerSlot() {
         return modPerSlot;
     }
 
-    void portraitsPerSlot(int vanilla, int mod) {
-        this.vanillaPerSlot = vanilla;
+    /**
+     * Слоты, за которыми в игре стоит анимированная модель, а не картинка. Считать их портреты
+     * поштучно бессмысленно: у одной модели мимика и несколько состояний, счёта картинок там нет.
+     */
+    public int animatedSlots() {
+        return animatedSlots;
+    }
+
+    void portraitsPerSlot(int mod, int animated) {
         this.modPerSlot = mod;
+        this.animatedSlots = animated;
     }
 
     public List<SetCoverage> coverage() {
