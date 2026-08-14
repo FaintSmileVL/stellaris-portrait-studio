@@ -40,8 +40,14 @@ fix --mod DIR                     override vanilla portraits that a texturefile 
 import --mod DIR --from DIR --name NAME --slot SLOT
 roles --mod DIR --slot NAME       own portraits for the ruler, commanders, scientists, population
 reorganize --mod DIR              lay the pictures out as CLASS/set/slot, rewriting the paths
+cutout --from DIR --to DIR        cut the figures out of art sheets, dropping the flat background
 restore --mod DIR [--stamp NAME]  undo a change the tool applied
 ```
+
+`cutout` turns downloaded art into portraits: it lifts the flat background of a sheet, splits what
+is left into separate figures — a sheet often holds two poses, a prop and a signature — and saves
+each as a transparent PNG. Sheets painted over a scene are reported and left alone, and so are
+photos pasted into a sheet, which are recognised by filling their rectangle edge to edge.
 
 Nothing is written until you pass `--apply` (or press Apply in the UI), and the previous versions
 of every touched file go to `.sps-backup` inside the mod. Every applied change leaves a restore

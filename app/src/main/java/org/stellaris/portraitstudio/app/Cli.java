@@ -13,8 +13,10 @@ import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
+import org.stellaris.portraitstudio.core.img.Cutout;
 import org.stellaris.portraitstudio.core.ops.Reorganizer;
 import org.stellaris.portraitstudio.core.ops.RoleSplitter;
+import org.stellaris.portraitstudio.core.ops.SheetCutter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
 
 import java.io.IOException;
@@ -62,6 +64,20 @@ public class Cli {
         if (command.equals("--version") || command.equals("version")) {
             System.out.println("Stellaris Portrait Studio " + Version.current());
             return 0;
+        }
+
+        boolean writing = options.containsKey("apply");
+        // вырезание работает с обычными папками картинок, мод ему не нужен
+        if (command.equals("cutout")) {
+            if (!options.containsKey("from") || !options.containsKey("to")) {
+                System.err.println("Укажите --from ПАПКА и --to ПАПКА");
+                return 2;
+            }
+            double minPart = options.containsKey("min-part")
+                    ? Double.parseDouble(options.get("min-part")) : Cutout.MIN_PART;
+            Path to = Paths.get(options.get("to"));
+            return execute(new SheetCutter(Paths.get(options.get("from")), to).plan(minPart),
+                    to, writing);
         }
 
         Path modDir = options.containsKey("mod") ? Paths.get(options.get("mod")) : null;

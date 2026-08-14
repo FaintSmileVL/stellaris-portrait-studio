@@ -206,6 +206,10 @@ public class Applier {
 
     private void writeImage(Change change, Path target) throws IOException {
         Files.createDirectories(target.getParent());
+        if (change.picture() != null) {
+            Images.writePng(change.picture(), target);   // вырезанная фигура, файла-исходника нет
+            return;
+        }
         if (change.imageHeight() <= 0) {
             Files.copy(change.imageSource(), target, StandardCopyOption.REPLACE_EXISTING);
             return;
