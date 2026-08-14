@@ -1,5 +1,6 @@
 {
     "action.apply": "应用",
+    "action.backToSlots": "全部槽位",
     "action.backups": "撤销更改",
     "action.browse": "浏览…",
     "action.cancel": "停止",
@@ -113,6 +114,7 @@
     "tip.importName": "组名：会成为文件夹名，也会成为每个肖像名的开头",
     "tip.importSlot": "这个组要接管的原版槽位，例如 mam9",
     "tip.lang": "界面语言",
+    "tip.openSlot": "打开槽位，查看其中所有肖像",
     "tip.openSlots": "显示这个肖像组的槽位及其肖像",
     "tip.pageNext": "文件夹的下一页",
     "tip.pagePrev": "文件夹的上一页",

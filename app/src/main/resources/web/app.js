@@ -66,6 +66,7 @@ const state = {
     companions: JSON.parse(localStorage.getItem('sps-companions') || '[]'),
     found: null,
     openSet: null,
+    openSlots: [],
     pickedSlots: [],
     picked: [],
     lastPicked: -1,
@@ -383,6 +384,7 @@ function renderCoverage() {
     });
 }
 
+/** Первый уровень: слоты набора, по одному лицу на слот — столько же видит игрок в конструкторе. */
 async function openSlots(set) {
     const panel = $('#slot-panel');
     $('#slot-title').textContent = `${set.set} — ${set.class}`;
@@ -394,30 +396,75 @@ async function openSlots(set) {
     renderSlotSelection();
 
     const detail = await api('set', {name: set.set});
-    detail.slots.forEach(slot => {
-        const block = document.createElement('div');
-        const title = document.createElement('h3');
+    state.openSlots = detail.slots;
+    renderSlotGrid();
+}
+
+function renderSlotGrid() {
+    const body = $('#slot-body');
+    body.innerHTML = '';
+    const grid = document.createElement('div');
+    grid.className = 'grid slots';
+    state.openSlots.forEach(slot => {
+        const figure = document.createElement('figure');
+        figure.className = 'slot' + (slot.covered ? '' : ' vanilla');
         const check = document.createElement('input');
         check.type = 'checkbox';
+        check.checked = state.pickedSlots.includes(slot.name);
+        check.onclick = event => event.stopPropagation();
         check.onchange = () => pickSlot(slot.name, check.checked);
-        title.append(check, document.createTextNode(' ' + slot.name
-            + (slot.covered ? ` — ${slot.count}` : ' — ' + t('slot.empty'))));
-        block.append(title);
-        const grid = document.createElement('div');
-        grid.className = 'grid';
-        slot.portraits.forEach(portrait => {
-            const figure = document.createElement('figure');
+
+        const face = slot.portraits[0];
+        if (face) {
             const img = document.createElement('img');
             img.loading = 'lazy';
-            img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(portrait.path)}`;
-            const caption = document.createElement('figcaption');
-            caption.textContent = portrait.name;
-            figure.append(img, caption);
-            grid.append(figure);
-        });
-        block.append(grid);
-        body.append(block);
+            img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(face.path)}`;
+            figure.append(img);
+        } else {
+            const empty = document.createElement('div');
+            empty.className = 'empty';
+            empty.textContent = t('slot.free');
+            figure.append(empty);
+        }
+        const caption = document.createElement('figcaption');
+        caption.append(check, document.createTextNode(' ' + slot.name
+            + (slot.covered ? ` · ${slot.count}` : '')));
+        figure.append(caption);
+        figure.title = slot.covered ? t('tip.openSlot') : t('slot.empty');
+        figure.onclick = () => openOneSlot(slot);
+        grid.append(figure);
     });
+    body.append(grid);
+}
+
+/** Второй уровень: все портреты одного слота. */
+function openOneSlot(slot) {
+    const body = $('#slot-body');
+    body.innerHTML = '';
+    const back = document.createElement('button');
+    back.className = 'small';
+    back.textContent = '‹ ' + t('action.backToSlots');
+    back.onclick = renderSlotGrid;
+    const head = document.createElement('h3');
+    head.append(back, document.createTextNode(' ' + slot.name
+        + (slot.covered ? ` — ${slot.count}` : ' — ' + t('slot.empty'))));
+    body.append(head);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    slot.portraits.forEach(portrait => {
+        const figure = document.createElement('figure');
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(portrait.path)}`;
+        img.onmouseenter = () => showZoom(img, portrait.path);
+        img.onmouseleave = hideZoom;
+        const caption = document.createElement('figcaption');
+        caption.textContent = portrait.name;
+        figure.append(img, caption);
+        grid.append(figure);
+    });
+    body.append(grid);
 }
 
 function pickSlot(name, picked) {

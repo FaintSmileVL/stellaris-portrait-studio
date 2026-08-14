@@ -1,5 +1,6 @@
 {
     "action.apply": "Apply",
+    "action.backToSlots": "All slots",
     "action.backups": "Undo a change",
     "action.browse": "Browse…",
     "action.cancel": "Cancel",
@@ -113,6 +114,7 @@
     "tip.importName": "Name of the set: becomes the folder and the prefix of every portrait name",
     "tip.importSlot": "Vanilla slot this set takes over, for example mam9",
     "tip.lang": "Interface language",
+    "tip.openSlot": "Open the slot and see every portrait in it",
     "tip.openSlots": "Show the slots of this set with their portraits",
     "tip.pageNext": "Next page of the folder",
     "tip.pagePrev": "Previous page of the folder",

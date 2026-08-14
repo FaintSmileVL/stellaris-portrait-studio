@@ -116,6 +116,30 @@ class DuplicateCleanerTest {
     }
 
     @Test
+    void keepsTheSetListAsLongAsItWas() {
+        String before = "\t\tspecies = {\n"
+                + "\t\t\tset = { portraits = { neko_00 neko_01 } }\n"
+                + "\t\t\tadd = { portraits = { neko_02 neko_03 } }\n"
+                + "\t\t}\n";
+
+        String after = DuplicateCleaner.refillSetLists(before, Set.of("neko_01"));
+
+        // set вытесняет ванильные портреты поштучно: укоротив его, мы вернули бы ваниль в слот
+        assertTrue(after.contains("set = { portraits = { neko_00 neko_02 } }"), after);
+        assertTrue(after.contains("add = { portraits = { neko_03 } }"), after);
+    }
+
+    @Test
+    void dropsAnAddListThatRanEmpty() {
+        String before = "\t\t\tset = { portraits = { a b } }\n\t\t\tadd = { portraits = { c } }\n";
+
+        String after = DuplicateCleaner.refillSetLists(before, Set.of("a"));
+
+        assertTrue(after.contains("set = { portraits = { b c } }"), after);
+        assertFalse(after.contains("add"), after);
+    }
+
+    @Test
     void doesNothingWhenThereAreNoDuplicates() throws IOException {
         modWithACopy();
 

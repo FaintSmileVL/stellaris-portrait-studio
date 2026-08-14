@@ -1,5 +1,6 @@
 {
     "action.apply": "Aplicar",
+    "action.backToSlots": "Todas as vagas",
     "action.backups": "Desfazer uma alteração",
     "action.browse": "Procurar…",
     "action.cancel": "Parar",
@@ -113,6 +114,7 @@
     "tip.importName": "Nome do conjunto: vira a pasta e o começo de cada nome de retrato",
     "tip.importSlot": "Vaga vanilla que este conjunto assume, por exemplo mam9",
     "tip.lang": "Idioma da interface",
+    "tip.openSlot": "Abrir a vaga e ver todos os retratos nela",
     "tip.openSlots": "Mostrar as vagas deste conjunto com os retratos",
     "tip.pageNext": "Próxima página da pasta",
     "tip.pagePrev": "Página anterior da pasta",

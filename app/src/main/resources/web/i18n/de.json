@@ -1,5 +1,6 @@
 {
     "action.apply": "Anwenden",
+    "action.backToSlots": "Alle Plätze",
     "action.backups": "Änderung rückgängig",
     "action.browse": "Durchsuchen…",
     "action.cancel": "Abbrechen",
@@ -113,6 +114,7 @@
     "tip.importName": "Name des Satzes: wird zum Ordner und zum Anfang jedes Porträtnamens",
     "tip.importSlot": "Vanilla-Platz, den dieser Satz übernimmt, zum Beispiel mam9",
     "tip.lang": "Sprache der Oberfläche",
+    "tip.openSlot": "Den Platz öffnen und alle Porträts darin sehen",
     "tip.openSlots": "Die Plätze dieses Satzes mit ihren Porträts zeigen",
     "tip.pageNext": "Nächste Seite des Ordners",
     "tip.pagePrev": "Vorherige Seite des Ordners",

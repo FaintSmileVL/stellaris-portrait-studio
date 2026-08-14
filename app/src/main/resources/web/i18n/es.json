@@ -1,5 +1,6 @@
 {
     "action.apply": "Aplicar",
+    "action.backToSlots": "Todos los huecos",
     "action.backups": "Deshacer un cambio",
     "action.browse": "Examinar…",
     "action.cancel": "Detener",
@@ -113,6 +114,7 @@
     "tip.importName": "Nombre del conjunto: será la carpeta y el principio de cada nombre de retrato",
     "tip.importSlot": "Hueco vanilla que toma este conjunto, por ejemplo mam9",
     "tip.lang": "Idioma de la interfaz",
+    "tip.openSlot": "Abrir el hueco y ver todos sus retratos",
     "tip.openSlots": "Mostrar los huecos de este conjunto con sus retratos",
     "tip.pageNext": "Página siguiente de la carpeta",
     "tip.pagePrev": "Página anterior de la carpeta",

@@ -1,5 +1,6 @@
 {
     "action.apply": "適用",
+    "action.backToSlots": "枠の一覧",
     "action.backups": "変更を元に戻す",
     "action.browse": "参照…",
     "action.cancel": "中止",
@@ -113,6 +114,7 @@
     "tip.importName": "セット名: フォルダー名になり、各肖像名の先頭にもなります",
     "tip.importSlot": "このセットが引き取るバニラの枠。たとえば mam9",
     "tip.lang": "表示言語",
+    "tip.openSlot": "枠を開いて中の肖像をすべて見る",
     "tip.openSlots": "このセットの枠と肖像を表示",
     "tip.pageNext": "フォルダーの次のページ",
     "tip.pagePrev": "フォルダーの前のページ",

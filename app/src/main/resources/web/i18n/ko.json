@@ -1,5 +1,6 @@
 {
     "action.apply": "적용",
+    "action.backToSlots": "자리 전체",
     "action.backups": "변경 되돌리기",
     "action.browse": "찾아보기…",
     "action.cancel": "중지",
@@ -113,6 +114,7 @@
     "tip.importName": "묶음 이름: 폴더 이름이 되고 각 초상화 이름의 앞머리가 됩니다",
     "tip.importSlot": "이 묶음이 가져갈 바닐라 자리, 예를 들어 mam9",
     "tip.lang": "인터페이스 언어",
+    "tip.openSlot": "자리를 열어 안의 초상화를 모두 보기",
     "tip.openSlots": "이 묶음의 자리와 초상화 보기",
     "tip.pageNext": "폴더의 다음 쪽",
     "tip.pagePrev": "폴더의 이전 쪽",

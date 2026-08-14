@@ -91,6 +91,7 @@ public class DuplicateCleaner {
                 after = removeDeclaration(after, name);
                 after = removeMentions(after, name, replacement.get(name));
             }
+            after = refillSetLists(after, namesToDrop);
             for (Map.Entry<String, String> rename : renames.entrySet()) {
                 after = after.replaceAll("\\b" + Pattern.quote(rename.getKey()) + "\\b",
                         Matcher.quoteReplacement(rename.getValue()));
@@ -197,6 +198,86 @@ public class DuplicateCleaner {
     private static String extensionOf(String texture) {
         int dot = texture.lastIndexOf('.');
         return dot < 0 ? ".png" : texture.substring(dot);
+    }
+
+    /**
+     * Возвращает спискам set прежнюю длину, доливая имена из соседнего add.
+     * <p>
+     * set вытесняет ванильные портреты — по одному имени на каждый. Если удаление копии укоротило
+     * этот список, вытеснять станет нечем и в слоте снова покажется ванильное лицо, хотя мод
+     * ничего такого не просил. Имена для долива берём из add того же блока: там они уже свои.
+     */
+    public static String refillSetLists(String text, Set<String> removed) {
+        List<String> lines = new ArrayList<>(List.of(text.split("\n", -1)));
+        Set<Integer> emptied = new LinkedHashSet<>();     // строки add, из которых всё разобрали
+        for (int at = 0; at < lines.size(); at++) {
+            List<String> names = listIn(lines.get(at), "set");
+            if (names == null) {
+                continue;
+            }
+            int lost = 0;
+            for (String name : names) {
+                lost += removed.contains(name) ? 1 : 0;
+            }
+            if (lost == 0) {
+                continue;
+            }
+            List<String> kept = new ArrayList<>(names);
+            kept.removeAll(removed);
+            for (int next = at + 1; next < lines.size() && lost > 0; next++) {
+                if (lines.get(next).contains("}") && !lines.get(next).contains("add")) {
+                    break;                               // блок кончился, доливать больше неоткуда
+                }
+                List<String> donors = listIn(lines.get(next), "add");
+                if (donors == null) {
+                    continue;
+                }
+                List<String> rest = new ArrayList<>(donors);
+                rest.removeAll(removed);
+                while (lost > 0 && !rest.isEmpty()) {
+                    kept.add(rest.remove(0));
+                    lost--;
+                }
+                if (rest.isEmpty()) {
+                    emptied.add(next);
+                } else {
+                    lines.set(next, replaceList(lines.get(next), "add", rest));
+                }
+            }
+            lines.set(at, replaceList(lines.get(at), "set", kept));
+        }
+        List<String> left = new ArrayList<>();
+        for (int at = 0; at < lines.size(); at++) {
+            if (!emptied.contains(at)) {
+                left.add(lines.get(at));
+            }
+        }
+        return String.join("\n", left);
+    }
+
+    /** Имена из строки вида {@code set = { portraits = { a b c } }}, или null, если это не она. */
+    private static List<String> listIn(String line, String keyword) {
+        Matcher matcher = listPattern(keyword).matcher(line);
+        if (!matcher.find()) {
+            return null;
+        }
+        List<String> names = new ArrayList<>();
+        for (String name : matcher.group(1).trim().split("\\s+")) {
+            if (!name.isEmpty()) {
+                names.add(name);
+            }
+        }
+        return names;
+    }
+
+    private static String replaceList(String line, String keyword, List<String> names) {
+        return listPattern(keyword).matcher(line)
+                .replaceFirst(Matcher.quoteReplacement(keyword + " = { portraits = { "
+                        + String.join(" ", names) + " } }"));
+    }
+
+    private static Pattern listPattern(String keyword) {
+        return Pattern.compile(keyword + "\\s*=\\s*\\{\\s*portraits\\s*=\\s*\\{([^}]*)\\}\\s*\\}");
     }
 
     /** Вырезает объявление портрета целиком; берём только блоки с картинкой, группы не трогаем. */

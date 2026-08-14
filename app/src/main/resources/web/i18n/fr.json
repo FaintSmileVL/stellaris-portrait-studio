@@ -1,5 +1,6 @@
 {
     "action.apply": "Appliquer",
+    "action.backToSlots": "Tous les emplacements",
     "action.backups": "Annuler une modification",
     "action.browse": "Parcourir…",
     "action.cancel": "Arrêter",
@@ -113,6 +114,7 @@
     "tip.importName": "Nom de l’ensemble : deviendra le dossier et le début de chaque nom de portrait",
     "tip.importSlot": "Emplacement vanilla que cet ensemble reprend, par exemple mam9",
     "tip.lang": "Langue de l’interface",
+    "tip.openSlot": "Ouvrir l’emplacement et voir tous ses portraits",
     "tip.openSlots": "Montrer les emplacements de cet ensemble avec leurs portraits",
     "tip.pageNext": "Page suivante du dossier",
     "tip.pagePrev": "Page précédente du dossier",

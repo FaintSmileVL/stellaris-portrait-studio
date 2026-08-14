@@ -251,6 +251,21 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
 .grid .size.poor { color: var(--bad); }
 
 /* Сетка выбора картинок для импорта. */
+/* Слоты набора: одно лицо на слот — столько же вариантов видит игрок в конструкторе империи. */
+.grid.slots figure.slot { cursor: pointer; border: 1px solid var(--line); border-radius: 5px; padding: 4px; }
+.grid.slots figure.slot:hover { border-color: var(--accent); }
+.grid.slots figure.slot.vanilla { border-style: dashed; }
+.grid.slots .empty {
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    background: var(--panel-2);
+    border-radius: 4px;
+}
+.grid.slots figcaption input { display: inline-block; width: auto; margin: 0 4px 0 0; }
+
 .grid.pickable { user-select: none; }
 .grid.pickable figure { cursor: pointer; border: 1px solid transparent; border-radius: 5px; padding: 3px; }
 .grid.pickable figure:hover { border-color: var(--line); }

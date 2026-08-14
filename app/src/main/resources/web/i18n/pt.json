@@ -1,5 +1,6 @@
 {
     "action.apply": "Aplicar",
+    "action.backToSlots": "Todos os lugares",
     "action.backups": "Desfazer uma alteração",
     "action.browse": "Procurar…",
     "action.cancel": "Parar",
@@ -113,6 +114,7 @@
     "tip.importName": "Nome do conjunto: será a pasta e o início de cada nome de retrato",
     "tip.importSlot": "Lugar vanilla que este conjunto toma, por exemplo mam9",
     "tip.lang": "Idioma da interface",
+    "tip.openSlot": "Abrir o lugar e ver todos os retratos nele",
     "tip.openSlots": "Mostrar os lugares deste conjunto com os seus retratos",
     "tip.pageNext": "Página seguinte da pasta",
     "tip.pagePrev": "Página anterior da pasta",
