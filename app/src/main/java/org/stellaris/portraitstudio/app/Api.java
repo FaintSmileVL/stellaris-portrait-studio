@@ -328,6 +328,8 @@ public class Api {
                 .field("total", report.totalSlots())
                 .field("modPerSlot", report.modPerSlot())
                 .field("animatedSlots", report.animatedSlots())
+                .field("vanillaModels", report.vanillaModels())
+                .field("vanillaOutfits", report.vanillaOutfits())
                 .raw("coverage", Json.array(coverage))
                 .raw("issues", Json.array(issues))
                 .end());

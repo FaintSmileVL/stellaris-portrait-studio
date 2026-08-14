@@ -9,6 +9,23 @@ public class AuditReport {
     private final List<Issue> issues = new ArrayList<>();
     private int modPerSlot;
     private int animatedSlots;
+    private int vanillaModels;
+    private int vanillaOutfits;
+
+    /** Базовых моделей в игре: на них и держится ванильный портрет. */
+    public int vanillaModels() {
+        return vanillaModels;
+    }
+
+    /** Наборов одежды к ним: одна модель показывается в костюме правителя, учёного, адмирала. */
+    public int vanillaOutfits() {
+        return vanillaOutfits;
+    }
+
+    void vanillaLooks(int models, int outfits) {
+        this.vanillaModels = models;
+        this.vanillaOutfits = outfits;
+    }
 
     /** Медиана числа портретов в слоте, закрытом модом: насколько разнообразен выбор внутри слота. */
     public int modPerSlot() {

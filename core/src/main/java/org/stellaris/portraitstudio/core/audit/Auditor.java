@@ -85,6 +85,7 @@ public class Auditor {
         report.coverage().sort((a, b) -> Integer.compare(b.total(), a.total()));
 
         report.portraitsPerSlot(perSlot(allSlots, mod), animatedSlots(allSlots, vanilla));
+        report.vanillaLooks(vanilla.models.size(), vanilla.outfits.size());
         collectIssues(report, mod, vanilla, known, allSlots, scripted);
         return report;
     }

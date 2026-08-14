@@ -140,6 +140,11 @@ public class PortraitScanner {
                     data.declared.add(portrait.key());
                     if (portrait.valueOf("entity") != null) {
                         data.entities.add(portrait.key());
+                        data.models.add(portrait.valueOf("entity"));
+                    }
+                    String clothes = portrait.valueOf("clothes_selector");
+                    if (clothes != null && !clothes.equals("no_texture")) {
+                        data.outfits.add(clothes);
                     }
                     String texture = portrait.valueOf("texturefile");
                     if (texture == null) {

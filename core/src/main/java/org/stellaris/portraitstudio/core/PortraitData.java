@@ -18,6 +18,13 @@ public class PortraitData {
     public final Set<String> declared = new TreeSet<>();
     /** Портреты, заданные 3D-моделью: подменить их картинкой через texturefile нельзя. */
     public final Set<String> entities = new TreeSet<>();
+    /** Имена самих моделей: разные портреты нередко делят одну. */
+    public final Set<String> models = new TreeSet<>();
+    /**
+     * Наборы одежды из clothes_selector. Разнообразие ванили держится на них: одна модель
+     * показывается в костюме правителя, учёного или адмирала — по роли персонажа.
+     */
+    public final Set<String> outfits = new TreeSet<>();
     /** Имя портрета -> путь к картинке относительно корня мода. */
     public final Map<String, String> textures = new LinkedHashMap<>();
     /** Группа -> портреты, которые она показывает. */
@@ -46,6 +53,8 @@ public class PortraitData {
         groups.addAll(other.groups);
         declared.addAll(other.declared);
         entities.addAll(other.entities);
+        models.addAll(other.models);
+        outfits.addAll(other.outfits);
         textures.putAll(other.textures);
         groupPortraits.putAll(other.groupPortraits);
         groupDefaults.putAll(other.groupDefaults);

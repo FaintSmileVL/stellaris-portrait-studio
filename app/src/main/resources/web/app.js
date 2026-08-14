@@ -351,9 +351,11 @@ async function refreshAudit() {
 function renderCoverage() {
     const report = state.audit;
     $('#coverage-total').textContent = `${report.covered} / ${report.total} ${t('slots.covered')}`;
-    // сколько лиц в слоте у мода — и почему такого счёта нет у ванили
+    // сколько лиц в слоте у мода — и из чего собрано разнообразие в игре
     $('#coverage-density').textContent = t('coverage.perSlot') + (report.modPerSlot || '—')
-        + '. ' + t('coverage.animated') + report.animatedSlots + t('coverage.animatedOf') + report.total;
+        + '. ' + t('coverage.animated') + report.animatedSlots + t('coverage.animatedOf') + report.total
+        + t('coverage.looks1') + report.vanillaModels + t('coverage.looks2') + report.vanillaOutfits
+        + t('coverage.looks3');
     const body = $('#coverage-table tbody');
     body.innerHTML = '';
     report.coverage.forEach(set => {

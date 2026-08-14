@@ -1,7 +1,7 @@
 portraits = {
 	mam1 = {	entity = "portrait_mammalian_01_entity" clothes_selector = "no_texture" }
-	mam4_f = {	entity = "portrait_mammalian_04_entity" }
-	mam4_m = {	entity = "portrait_mammalian_04_entity" }
+	mam4_f = {	entity = "portrait_mammalian_04_entity" clothes_selector = "mammalian_slender_clothes_01" }
+	mam4_m = {	entity = "portrait_mammalian_04_entity" clothes_selector = "mammalian_slender_clothes_02" }
 	mam9 = {	entity = "portrait_mammalian_09_entity" }
 	mam12 = {	entity = "portrait_mammalian_12_entity" }
 }

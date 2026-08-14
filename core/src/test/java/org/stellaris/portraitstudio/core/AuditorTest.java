@@ -42,6 +42,10 @@ class AuditorTest {
         assertEquals(2, report.modPerSlot());
         // за всеми тремя слотами набора в игре стоят модели, а не картинки
         assertEquals(3, report.animatedSlots());
+        // пять портретов игры сделаны из четырёх моделей: mam4_f и mam4_m делят одну
+        assertEquals(4, report.vanillaModels());
+        // и переодеваются двумя наборами одежды; "no_texture" наборами не считается
+        assertEquals(2, report.vanillaOutfits());
     }
 
     @Test
