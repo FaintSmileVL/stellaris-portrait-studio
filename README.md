@@ -34,9 +34,12 @@ The same operations are available from the command line:
 ```
 audit --mod DIR [--also DIR]      coverage and problems
 duplicates --mod DIR              images that are byte-identical under different names
+dedupe --mod DIR                  remove those copies and close the gap in numbering
 fill --mod DIR --set NAME         spread your folders across every slot of a set
 fix --mod DIR                     override vanilla portraits that a texturefile cannot replace
 import --mod DIR --from DIR --name NAME --slot SLOT
+roles --mod DIR --slot NAME       own portraits for the ruler, commanders, scientists, population
+reorganize --mod DIR              lay the pictures out as CLASS/set/slot, rewriting the paths
 restore --mod DIR [--stamp NAME]  undo a change the tool applied
 ```
 
@@ -56,7 +59,19 @@ tool created are removed, files it overwrote or deleted come back. The same list
 
 ## Status
 
-Early development. Nothing is released yet.
+Version 1.0, tested against Stellaris 4.4.6 on a mod of 2970 portraits. The interface speaks ten
+languages and follows the system one.
+
+What the probes established about portrait groups, since the wiki still documents 3.3:
+
+- The contexts `game_setup`, `species`, `pop`, `leader` and `ruler` are independent; the order of
+  sections in a file does not matter.
+- `set` clears the list, `add` appends. An empty `set = { portraits = { } }` clears it outright,
+  which vanilla never does but the engine accepts.
+- A condition is only honoured inside `add`. Several `set` blocks with conditions hand everyone the
+  first list, as if the condition were never read.
+- Leader classes in 4.x are `commander`, `official`, `scientist` and `envoy`; the old `admiral`,
+  `general` and `governor` fail silently.
 
 ## License
 
