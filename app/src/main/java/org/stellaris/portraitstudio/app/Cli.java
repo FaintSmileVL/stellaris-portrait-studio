@@ -76,7 +76,9 @@ public class Cli {
             double minPart = options.containsKey("min-part")
                     ? Double.parseDouble(options.get("min-part")) : Cutout.MIN_PART;
             Path to = Paths.get(options.get("to"));
-            return execute(new SheetCutter(Paths.get(options.get("from")), to).plan(minPart),
+            // фигура, написанная цветом листа, сама выглядит просветом: для таких листов есть флаг
+            boolean holes = !options.containsKey("keep-holes");
+            return execute(new SheetCutter(Paths.get(options.get("from")), to).plan(minPart, holes),
                     to, writing);
         }
 

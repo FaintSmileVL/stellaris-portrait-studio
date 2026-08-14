@@ -44,13 +44,17 @@ cutout --from DIR --to DIR        cut the figures out of art sheets, dropping th
 restore --mod DIR [--stamp NAME]  undo a change the tool applied
 ```
 
-`cutout` turns downloaded art into portraits: it lifts the flat background of a sheet, splits what
-is left into separate figures — a sheet often holds two poses, a prop and a signature — and saves
-each as a transparent PNG. The tolerance is measured on the sheet itself, so pale clothing survives
-where a fixed threshold would swallow it. Sheets painted over a scene are reported and left alone,
-and so are photos pasted into a sheet, which are recognised by filling their rectangle edge to edge.
-The *Cut out* tab does the same with the figures in front of you: tick the ones worth keeping, drop
-the props and signatures, and the folder they land in is the one Import opens next.
+`cutout` turns downloaded art into portraits: it lifts the background of a sheet, splits what is
+left into separate figures — a sheet often holds two poses, a prop and a signature — and saves each
+as a transparent PNG. The tolerance is measured on the sheet itself, so pale clothing survives where
+a fixed threshold would swallow it; the paper is read as a sloped plane, so a gradient and the floor
+under the figure come off too; and a sheet with white margins around tinted paper is cleared layer
+by layer. Background locked inside the drawing — between tentacles, inside a wing, between the legs
+— is cleared as well, which `--keep-holes` turns off for a figure painted in the colour of the paper.
+Sheets painted over a scene are reported and left alone, and so are photos pasted into a sheet,
+which are recognised by filling their rectangle edge to edge. The *Cut out* tab does the same with
+the figures in front of you: tick the ones worth keeping, drop the props and signatures, and the
+folder they land in is the one Import opens next.
 
 Nothing is written until you pass `--apply` (or press Apply in the UI), and the previous versions
 of every touched file go to `.sps-backup` inside the mod. Every applied change leaves a restore

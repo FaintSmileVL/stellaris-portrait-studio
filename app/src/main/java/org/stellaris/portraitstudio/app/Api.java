@@ -155,7 +155,8 @@ public class Api {
             case "cutout/sheets":
                 return cutoutSheets(query.get("from"));
             case "cutout/sheet":
-                return cutoutSheet(query.get("path"), query.get("tolerance"), query.get("min"));
+                return cutoutSheet(query.get("path"), query.get("tolerance"), query.get("min"),
+                        query.get("holes"));
             case "cutout/piece":
                 return cutoutPiece(query.get("name"), query.get("size"));
             case "plan/cutout":
@@ -900,14 +901,15 @@ public class Api {
      * Разбирает один лист и запоминает вырезанное. Картинок на диске ещё нет: до записи в мод они
      * живут только здесь, а страница берёт их через {@code cutout/piece}.
      */
-    private Response cutoutSheet(String path, String tolerance, String min) {
+    private Response cutoutSheet(String path, String tolerance, String min, String holes) {
         if (path == null || path.isEmpty()) {
             return Response.error("нужен путь к листу");
         }
         Path file = Paths.get(path).toAbsolutePath().normalize();
         SheetCutter.Sheet sheet = SheetCutter.cut(file,
                 tolerance == null ? SheetCutter.AUTO : Integer.parseInt(tolerance),
-                min == null ? Cutout.MIN_PART : Double.parseDouble(min));
+                min == null ? Cutout.MIN_PART : Double.parseDouble(min),
+                !"0".equals(holes));
 
         List<String> cut = new ArrayList<>();
         for (SheetCutter.Piece piece : sheet.pieces) {

@@ -66,29 +66,42 @@ public class SheetCutter {
 
     /** Разбирает все листы папки, ничего не записывая: интерфейсу это нужно для предпросмотра. */
     public List<Sheet> cut(int tolerance, double minPart) throws IOException {
+        return cut(tolerance, minPart, true);
+    }
+
+    public List<Sheet> cut(int tolerance, double minPart, boolean holes) throws IOException {
         List<Sheet> sheets = new ArrayList<>();
         for (Path file : Images.listImages(sourceDir)) {
-            sheets.add(cut(file, tolerance, minPart));
+            sheets.add(cut(file, tolerance, minPart, holes));
         }
         return sheets;
     }
 
-    /** Разбирает один лист. Нечитаемый файл — это не повод бросать всю папку. */
     public static Sheet cut(Path file, int tolerance, double minPart) {
+        return cut(file, tolerance, minPart, true);
+    }
+
+    /**
+     * Разбирает один лист. Нечитаемый файл — это не повод бросать всю папку.
+     *
+     * @param holes убирать ли фон в просветах рисунка: между щупальцами, внутри крыла, между ног
+     */
+    public static Sheet cut(Path file, int tolerance, double minPart, boolean holes) {
         BufferedImage image;
         try {
             image = Images.read(file);
         } catch (IOException | RuntimeException broken) {
             return new Sheet(file, UNREADABLE, 0, List.of());
         }
-        int background = Cutout.backgroundOf(image);
-        int used = tolerance == AUTO ? Cutout.toleranceOf(image, background) : tolerance;
-        BufferedImage transparent = Cutout.removeBackground(image, background, used);
-        // подобранный по шуму допуск бывает мал для листа с заметным градиентом: фон почти не
-        // снялся. Прежде чем сдаться, пробуем мягче — но только когда допуск подбирали мы сами
-        if (background(transparent) < MIN_BACKGROUND && tolerance == AUTO && used < Cutout.TOLERANCE) {
+        int[] field = Cutout.backgroundField(image);
+        int used = tolerance == AUTO ? Cutout.toleranceOf(image, field) : tolerance;
+        BufferedImage transparent = tolerance == AUTO
+                ? Cutout.strip(image, holes) : Cutout.removeBackground(image, field, used, holes);
+        // заданный вручную допуск бывает мал для листа с пятнистым фоном: он почти не снялся.
+        // Прежде чем сдаться, пробуем мягче — авто-режим такое разбирает слоями сам
+        if (background(transparent) < MIN_BACKGROUND && tolerance != AUTO && used < Cutout.TOLERANCE) {
             used = Cutout.TOLERANCE;
-            transparent = Cutout.removeBackground(image, background, used);
+            transparent = Cutout.removeBackground(image, field, used, holes);
         }
         if (background(transparent) < MIN_BACKGROUND) {
             return new Sheet(file, BACKGROUND, used, List.of());
@@ -146,8 +159,8 @@ public class SheetCutter {
     }
 
     /** Разобрать папку и записать всё, что нашлось, — путь командной строки. */
-    public ChangeSet plan(double minPart) throws IOException {
-        return plan(cut(AUTO, minPart), null);
+    public ChangeSet plan(double minPart, boolean holes) throws IOException {
+        return plan(cut(AUTO, minPart, holes), null);
     }
 
     private static String reason(String skipped) {

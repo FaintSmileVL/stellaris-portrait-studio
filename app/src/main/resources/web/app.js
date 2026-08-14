@@ -844,7 +844,11 @@ async function runCutout() {
         return;
     }
     const run = state.cutRun = (state.cutRun || 0) + 1;
-    const params = {tolerance: $('#cutout-tolerance').value, min: $('#cutout-min').value};
+    const params = {
+        tolerance: $('#cutout-tolerance').value,
+        min: $('#cutout-min').value,
+        holes: $('#cutout-holes').checked ? '1' : '0'
+    };
     let done = 0;
     for (const sheet of listing.sheets) {
         if (state.cutRun !== run) {
