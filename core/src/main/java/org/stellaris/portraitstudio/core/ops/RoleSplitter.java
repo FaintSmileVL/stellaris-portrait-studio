@@ -15,19 +15,22 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Раздаёт портреты слота по ролям: правитель, учёный, адмирал, генерал, губернатор, население.
+ * Раздаёт портреты слота по ролям: кого видит правитель, лидеры, население и экран создания
+ * империи. Каждой роли можно отдать несколько лиц — игра выберет из них.
  * <p>
- * Ваниль решает это одеждой — одна модель в костюме по должности. У плоских картинок одежды нет,
- * зато группа умеет то же самое напрямую: внутри контекстов {@code ruler}, {@code leader} и
- * {@code pop} стоят условия, и каждой роли можно отдать свои портреты.
- * <p>
- * В ванильных группах в триггерах встречается только пол, поэтому проверять раскладку следует
- * в игре, на одном слоте, прежде чем раздавать её всему моду.
+ * Границы возможного выяснены опытом в игре (4.4.6):
+ * <ul>
+ *   <li>контексты независимы — лидер берёт из {@code leader}, поп из {@code pop}, и порядок
+ *       разделов в файле ни на что не влияет;</li>
+ *   <li>{@code leader_class} внутри группы не различает должности: все лидеры получили первый
+ *       условный список, поэтому делить лидеров на командующих и учёных здесь нечем;</li>
+ *   <li>список из нескольких имён даёт разные лица — так и получается разнообразие.</li>
+ * </ul>
  */
 public class RoleSplitter {
     /**
-     * Классы лидеров из common/leader_classes. В 4.x их четыре: адмиралов и генералов свели в
-     * commander, губернаторов — в official. Старые имена в триггерах просто не срабатывают.
+     * Классы лидеров из common/leader_classes. Оставлены для проверки: в самой группе они
+     * не срабатывают, но нужны пробнику, который это показывает.
      */
     public static final List<String> LEADER_ROLES = List.of("commander", "official", "scientist", "envoy");
 
@@ -45,13 +48,9 @@ public class RoleSplitter {
         return plan(slot, null);
     }
 
-    /** Все роли, которые различает раскладка: правитель, классы лидеров и население. */
+    /** Роли, которые игра действительно различает: это её контексты, а не должности. */
     public static List<String> roles() {
-        List<String> roles = new ArrayList<>();
-        roles.add("ruler");
-        roles.addAll(LEADER_ROLES);
-        roles.add("pop");
-        return roles;
+        return List.of("game_setup", "ruler", "leader", "pop");
     }
 
     /** Портреты слота, которые можно раздать по ролям: у них есть картинка. */
@@ -62,19 +61,22 @@ public class RoleSplitter {
         return portraits;
     }
 
-    /** Раскладка по умолчанию: по одному лицу на роль, остальное населению. */
+    /**
+     * Раскладка по умолчанию: в конструкторе весь выбор, правителю и лидерам — по несколько лиц,
+     * населению — всё остальное. Одно лицо на роль сделало бы всех правителей галактики близнецами.
+     */
     public Map<String, List<String>> suggest(List<String> portraits) {
         Map<String, List<String>> byRole = new LinkedHashMap<>();
         if (portraits.isEmpty()) {
             return byRole;
         }
-        int at = 0;
-        byRole.put("ruler", List.of(portraits.get(at++ % portraits.size())));
-        for (String role : LEADER_ROLES) {
-            byRole.put(role, List.of(portraits.get(at++ % portraits.size())));
-        }
-        byRole.put("pop", portraits.size() > at
-                ? new ArrayList<>(portraits.subList(at, portraits.size())) : portraits);
+        int share = Math.max(1, portraits.size() / 4);
+        byRole.put("game_setup", portraits);
+        byRole.put("ruler", new ArrayList<>(portraits.subList(0, share)));
+        byRole.put("leader", new ArrayList<>(portraits.subList(share, Math.min(portraits.size(), share * 2))));
+        List<String> rest = portraits.size() > share * 2
+                ? new ArrayList<>(portraits.subList(share * 2, portraits.size())) : portraits;
+        byRole.put("pop", rest);
         return byRole;
     }
 
@@ -89,7 +91,6 @@ public class RoleSplitter {
             return changeSet;
         }
 
-        // одно лицо на роль: так в игре сразу видно, сработало или нет
         Map<String, List<String>> byRole = new LinkedHashMap<>(suggest(portraits));
         if (assignment != null) {
             assignment.forEach((role, names) -> {
@@ -111,41 +112,31 @@ public class RoleSplitter {
 
         StringBuilder text = new StringBuilder();
         text.append("# Портреты по ролям для слота ").append(slot).append(".\n");
-        text.append("# Сгенерировано Stellaris Portrait Studio. Ваниль различает роли одеждой,\n");
-        text.append("# здесь то же самое сделано разными картинками.\n");
+        text.append("# Сгенерировано Stellaris Portrait Studio. Роли — это контексты игры:\n");
+        text.append("# должности лидеров группа не различает, проверено в 4.4.6.\n");
         text.append("portrait_groups = {\n");
         text.append("\t").append(slot).append(" = {\n");
         text.append("\t\tdefault = ").append(portraits.get(0)).append("\n");
 
-        // в конструкторе империи и для вида в целом выбор остаётся полным: ванильные имена
-        // вытесняются через set, а всё, что сверх их числа, дописывается add
+        // выбор игрока: и на экране создания империи, и для вида целиком — весь список
         for (String context : List.of("game_setup", "species")) {
             text.append("\t\t").append(context).append(" = {\n");
-            for (String line : GroupWriter.lines(portraits, vanillaCount)) {
+            for (String line : GroupWriter.lines(byRole.get("game_setup"), vanillaCount)) {
                 text.append("\t\t\t").append(line).append("\n");
             }
             text.append("\t\t}\n");
         }
 
-        text.append("\t\truler = { set = { portraits = { ")
-                .append(String.join(" ", byRole.get("ruler"))).append(" } } }\n");
-
-        text.append("\t\tleader = {\n");
-        for (String line : GroupWriter.lines(portraits, vanillaCount)) {
-            text.append("\t\t\t").append(line).append("\n");
+        for (String context : List.of("ruler", "leader", "pop")) {
+            text.append("\t\t").append(context).append(" = {\n");
+            for (String line : GroupWriter.lines(byRole.get(context), vanillaCount)) {
+                text.append("\t\t\t").append(line).append("\n");
+            }
+            text.append("\t\t}\n");
         }
-        for (String role : LEADER_ROLES) {
-            text.append("\t\t\tset = { trigger = { leader_class = ").append(role)
-                    .append(" } portraits = { ").append(String.join(" ", byRole.get(role))).append(" } }\n");
-        }
-        text.append("\t\t}\n");
-
-        text.append("\t\tpop = { set = { portraits = { ")
-                .append(String.join(" ", byRole.get("pop"))).append(" } } }\n");
         text.append("\t}\n}\n");
 
         byRole.forEach((role, names) -> changeSet.note(role + ": " + String.join(" ", names)));
-        changeSet.note("Проверьте в игре: назначьте лидера каждой должности и посмотрите на лицо");
         return changeSet.add(Change.text(fileOf(slot), text.toString()));
     }
 
@@ -232,18 +223,22 @@ public class RoleSplitter {
         }
         String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
         for (String role : roles()) {
-            Pattern pattern = role.equals("ruler") || role.equals("pop")
-                    ? Pattern.compile(role + "\\s*=\\s*\\{\\s*set\\s*=\\s*\\{\\s*portraits\\s*=\\s*\\{([^}]*)\\}")
-                    : Pattern.compile("leader_class\\s*=\\s*" + role
-                            + "\\s*\\}\\s*portraits\\s*=\\s*\\{([^}]*)\\}");
-            Matcher matcher = pattern.matcher(text);
-            if (matcher.find()) {
-                List<String> names = new ArrayList<>();
-                for (String name : matcher.group(1).trim().split("\\s+")) {
-                    if (!name.isEmpty()) {
+            // контекст — это блок до своей закрывающей скобки; внутри него set и, может быть, add
+            Matcher block = Pattern.compile("(?m)^\\s*" + role + "\\s*=\\s*\\{(.*?)^\\s*\\}",
+                    Pattern.DOTALL).matcher(text);
+            if (!block.find()) {
+                continue;
+            }
+            List<String> names = new ArrayList<>();
+            Matcher lists = Pattern.compile("portraits\\s*=\\s*\\{([^}]*)\\}").matcher(block.group(1));
+            while (lists.find()) {
+                for (String name : lists.group(1).trim().split("\\s+")) {
+                    if (!name.isEmpty() && !names.contains(name)) {
                         names.add(name);
                     }
                 }
+            }
+            if (!names.isEmpty()) {
                 byRole.put(role, names);
             }
         }

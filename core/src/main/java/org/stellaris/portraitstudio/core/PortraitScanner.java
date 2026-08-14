@@ -225,7 +225,10 @@ public class PortraitScanner {
                     }
                     Set<String> portraits = new LinkedHashSet<>();
                     collectReferences(group, portraits);
-                    data.groupPortraits.put(group.key(), portraits);
+                    // группы одного имени из разных файлов игра складывает, а не заменяет:
+                    // мод обычно объявляет слот в одном файле и дополняет в другом
+                    data.groupPortraits.computeIfAbsent(group.key(), key -> new LinkedHashSet<>())
+                            .addAll(portraits);
                     data.referenced.addAll(portraits);
                 }
             }

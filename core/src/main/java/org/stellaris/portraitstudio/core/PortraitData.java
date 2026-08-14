@@ -59,7 +59,8 @@ public class PortraitData {
         outfits.addAll(other.outfits);
         clothesOf.putAll(other.clothesOf);
         textures.putAll(other.textures);
-        groupPortraits.putAll(other.groupPortraits);
+        other.groupPortraits.forEach((group, portraits) ->
+                groupPortraits.computeIfAbsent(group, key -> new LinkedHashSet<>()).addAll(portraits));
         groupDefaults.putAll(other.groupDefaults);
         referenced.addAll(other.referenced);
         groupsUsingAdd.addAll(other.groupsUsingAdd);

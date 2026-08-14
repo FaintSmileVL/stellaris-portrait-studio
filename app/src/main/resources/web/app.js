@@ -481,7 +481,8 @@ async function renderRoles(body, slot) {
     box.className = 'roles';
     const title = document.createElement('div');
     title.className = 'hint';
-    title.textContent = t(data.applied ? 'roles.applied' : 'roles.suggested') + ' ' + t('roles.multi');
+    title.textContent = t(data.applied ? 'roles.applied' : 'roles.suggested')
+        + ' ' + t('roles.note') + ' ' + t('roles.multi');
     box.append(title);
 
     const chosen = {};
@@ -500,13 +501,7 @@ async function renderRoles(body, slot) {
         const caption = document.createElement('figcaption');
         caption.textContent = t('role.' + role.role);
         const picker = document.createElement('select');
-        // население берёт всё, что осталось: одним выпадающим списком его не задать
-        if (role.role === 'pop') {
-            picker.disabled = true;
-            const option = document.createElement('option');
-            option.textContent = `${role.portraits.length} ${t('roles.rest')}`;
-            picker.append(option);
-        } else {
+        {
             // роли можно дать несколько лиц: игра будет выбирать из них, и роль не станет
             // одинаковой у всех носителей
             picker.multiple = true;
@@ -548,7 +543,6 @@ async function renderRoles(body, slot) {
 
 async function planRoles(slot, chosen) {
     const map = Object.entries(chosen)
-        .filter(([role]) => role !== 'pop')
         .map(([role, names]) => `${role}:${names.join(',')}`).join('|');
     showPlan(await api('plan/roles', {slot: slot, map: map}));
 }
