@@ -351,6 +351,9 @@ async function refreshAudit() {
 function renderCoverage() {
     const report = state.audit;
     $('#coverage-total').textContent = `${report.covered} / ${report.total} ${t('slots.covered')}`;
+    // сколько лиц в одном слоте: без ванильной цифры непонятно, много это или мало
+    $('#coverage-density').textContent = t('coverage.perSlot') + report.vanillaPerSlot
+        + t('coverage.perSlotMod') + (report.modPerSlot || '—');
     const body = $('#coverage-table tbody');
     body.innerHTML = '';
     report.coverage.forEach(set => {

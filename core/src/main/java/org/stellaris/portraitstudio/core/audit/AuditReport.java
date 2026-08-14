@@ -7,6 +7,23 @@ import java.util.List;
 public class AuditReport {
     private final List<SetCoverage> coverage = new ArrayList<>();
     private final List<Issue> issues = new ArrayList<>();
+    private int vanillaPerSlot;
+    private int modPerSlot;
+
+    /** Сколько портретов игра показывает в одном слоте — медиана по слотам, где ваниль что-то даёт. */
+    public int vanillaPerSlot() {
+        return vanillaPerSlot;
+    }
+
+    /** То же по слотам, которые закрыл мод: с чем сравнивать своё разнообразие. */
+    public int modPerSlot() {
+        return modPerSlot;
+    }
+
+    void portraitsPerSlot(int vanilla, int mod) {
+        this.vanillaPerSlot = vanilla;
+        this.modPerSlot = mod;
+    }
 
     public List<SetCoverage> coverage() {
         return coverage;

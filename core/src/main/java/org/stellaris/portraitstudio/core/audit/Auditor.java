@@ -84,8 +84,34 @@ public class Auditor {
         }
         report.coverage().sort((a, b) -> Integer.compare(b.total(), a.total()));
 
+        report.portraitsPerSlot(perSlot(allSlots, vanilla, false), perSlot(allSlots, mod, true));
         collectIssues(report, mod, vanilla, known, allSlots, scripted);
         return report;
+    }
+
+    /**
+     * Медиана числа портретов в слоте. Считаем только слоты, где источник что-то показывает:
+     * нули от чужих рас смазали бы картину до бессмысленной.
+     *
+     * @param covering считать по тем слотам, которые источник закрывает (мод), а не по всем
+     */
+    private static int perSlot(Set<String> slots, PortraitData data, boolean covering) {
+        List<Integer> counts = new ArrayList<>();
+        for (String slot : slots) {
+            if (covering && !data.covers(slot)) {
+                continue;
+            }
+            int portraits = data.groups.contains(slot) ? data.portraitsOf(slot).size()
+                    : data.declared.contains(slot) || data.textures.containsKey(slot) ? 1 : 0;
+            if (portraits > 0) {
+                counts.add(portraits);
+            }
+        }
+        if (counts.isEmpty()) {
+            return 0;
+        }
+        counts.sort(Integer::compare);
+        return counts.get(counts.size() / 2);
     }
 
     private void collectIssues(AuditReport report, PortraitData mod, PortraitData vanilla,
