@@ -138,6 +138,35 @@ public final class Retouch {
         return copy;
     }
 
+    /**
+     * Оставляет только обведённое от руки. Рамка не помогает, когда двое персонажей стоят
+     * внахлёст: прямоугольник вокруг одного захватывает половину другого, а обводка — нет.
+     *
+     * @param points точки обводки подряд: x, y, x, y…
+     * @param keep   true — оставить внутри обводки, false — наоборот, стереть внутри
+     */
+    public static BufferedImage lasso(BufferedImage image, int[] points, boolean keep) {
+        if (points.length < 6) {
+            return copy(image);                          // меньше трёх точек — это не обводка
+        }
+        java.awt.geom.Path2D.Float path = new java.awt.geom.Path2D.Float();
+        path.moveTo(points[0], points[1]);
+        for (int at = 2; at + 1 < points.length; at += 2) {
+            path.lineTo(points[at], points[at + 1]);
+        }
+        path.closePath();
+
+        BufferedImage copy = copy(image);
+        for (int y = 0; y < copy.getHeight(); y++) {
+            for (int x = 0; x < copy.getWidth(); x++) {
+                if (path.contains(x + 0.5, y + 0.5) != keep) {
+                    copy.setRGB(x, y, 0);
+                }
+            }
+        }
+        return copy;
+    }
+
     /** Обрезает прозрачные поля: после правки фигура обычно занимает меньше места. */
     public static BufferedImage trim(BufferedImage image) {
         int[] box = bounds(image);

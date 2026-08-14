@@ -102,7 +102,11 @@
                 <span data-i18n="cutout.tolerance">Background tolerance</span>
                 <select id="cutout-tolerance" data-tip="tip.cutoutTolerance">
                     <option value="0" data-i18n="cutout.auto">Auto</option>
+                    <option value="4">4</option>
+                    <option value="6">6</option>
+                    <option value="8">8</option>
                     <option value="10">10</option>
+                    <option value="14">14</option>
                     <option value="20">20</option>
                     <option value="30">30</option>
                 </select>
@@ -216,12 +220,20 @@
         <button id="retouch-restore" class="small" data-i18n="retouch.restore" data-tip="tip.retouchRestore">Bring back</button>
         <button id="retouch-crop" class="small" data-i18n="retouch.crop" data-tip="tip.retouchCrop">Crop to a box</button>
         <button id="retouch-wipe" class="small" data-i18n="retouch.wipe" data-tip="tip.retouchWipe">Wipe a box</button>
+        <button id="retouch-lasso" class="small" data-i18n="retouch.lasso" data-tip="tip.retouchLasso">Lasso</button>
+        <button id="retouch-take" class="small" data-i18n="retouch.take" data-tip="tip.retouchTake">Lasso into a new one</button>
+    </div>
+    <div class="toolbar">
+        <button id="retouch-whole" class="small" data-i18n="retouch.whole" data-tip="tip.retouchWhole">Take the whole sheet</button>
+        <button id="retouch-split" class="small" data-i18n="retouch.split" data-tip="tip.retouchSplit">Split apart</button>
         <button id="retouch-neural" class="small" data-i18n="retouch.neural" data-tip="tip.retouchNeural">Redo with the neural net</button>
         <button id="retouch-refine" class="small" data-i18n="retouch.refine" data-tip="tip.retouchRefine">Refine what is here</button>
         <span class="spacer"></span>
         <label class="inline">
             <span data-i18n="retouch.tolerance">Colour spread</span>
             <select id="retouch-tolerance" data-tip="tip.retouchTolerance">
+                <option value="5">5</option>
+                <option value="10">10</option>
                 <option value="20">20</option>
                 <option value="40" selected>40</option>
                 <option value="70">70</option>

@@ -196,7 +196,10 @@ public class Api {
                 return cutoutPiece(query.get("name"), query.get("size"));
             case "cutout/edit":
                 return cutoutEdit(query.get("name"), query.get("mode"), query.get("x"),
-                        query.get("y"), query.get("w"), query.get("h"), query.get("tolerance"));
+                        query.get("y"), query.get("w"), query.get("h"), query.get("tolerance"),
+                        query.get("points"));
+            case "cutout/split":
+                return cutoutSplit(query.get("name"), query.get("points"), query.get("min"));
             case "cutout/undo":
                 return cutoutUndo(query.get("name"));
             case "cutout/model":
@@ -1054,15 +1057,18 @@ public class Api {
      * промахнуться мышью по картинке легко.
      */
     private Response cutoutEdit(String name, String mode, String rawX, String rawY,
-                                String rawWidth, String rawHeight, String rawTolerance)
-            throws IOException {
+                                String rawWidth, String rawHeight, String rawTolerance,
+                                String rawPoints) throws IOException {
         SheetCutter.Piece piece = name == null ? null : pieces.get(name);
         if (piece == null) {
             return Response.error("фигура не найдена — разберите листы заново");
         }
         String what = mode == null ? "erase" : mode;
-        // нейросети всё равно, куда щёлкнули: она смотрит на фигуру целиком
-        if ((rawX == null || rawY == null) && !what.equals("neural") && !what.equals("refine")) {
+        // точка нужна только тем правкам, что идут от щелчка: нейросеть смотрит на фигуру целиком,
+        // обводка приходит списком точек, а лист берётся весь
+        boolean pointless = what.equals("neural") || what.equals("refine") || what.equals("whole")
+                || what.startsWith("lasso");
+        if ((rawX == null || rawY == null) && !pointless) {
             return Response.error("нужна точка");
         }
         int x = rawX == null ? 0 : Integer.parseInt(rawX);
@@ -1087,6 +1093,15 @@ public class Api {
                 break;
             case "refine":
                 after = settle(piece, segmenter().refine(before, NEURAL_CUT));
+                break;
+            case "whole":
+                after = whole(piece);
+                break;
+            case "lasso":
+                after = settle(piece, Retouch.lasso(before, points(rawPoints), true));
+                break;
+            case "lasso-wipe":
+                after = settle(piece, Retouch.lasso(before, points(rawPoints), false));
                 break;
             case "crop":
                 after = settle(piece, Retouch.crop(before, x, y, width, height));
@@ -1116,6 +1131,36 @@ public class Api {
      * нарисованном заднике, помогает только модель — и вызвать её можно на одну эту фигуру.
      * Смотрит она на кусок листа с запасом: обрезанное заливкой лишнее ей вернуть неоткуда.
      */
+    /**
+     * Возвращает фигуре весь лист.
+     * <p>
+     * Деление листа на фигуры происходит до того, как за него берётся человек, и ошибку этого
+     * деления из обрезанного куска потом не исправить: персонаж, разрезанный пополам, ушёл в две
+     * картинки, а голова, оставшаяся отдельным пятном, — вообще неизвестно куда. Отсюда возврат к
+     * листу: он даёт заново всё, что там было, и уже на нём работают и нейросеть, и обводка.
+     */
+    private static BufferedImage whole(SheetCutter.Piece piece) throws IOException {
+        BufferedImage sheet = Images.read(piece.sheet);
+        BufferedImage opaque = new BufferedImage(sheet.getWidth(), sheet.getHeight(),
+                BufferedImage.TYPE_INT_ARGB);
+        opaque.createGraphics().drawImage(sheet, 0, 0, null);
+        piece.x = 0;
+        piece.y = 0;
+        return opaque;
+    }
+
+    private static int[] points(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return new int[0];
+        }
+        String[] parts = raw.split(",");
+        int[] points = new int[parts.length];
+        for (int at = 0; at < parts.length; at++) {
+            points[at] = Integer.parseInt(parts[at].trim());
+        }
+        return points;
+    }
+
     private BufferedImage neural(SheetCutter.Piece piece) throws IOException {
         BufferedImage sheet = Images.read(piece.sheet);
         int margin = Math.max(16, Math.max(piece.image.getWidth(), piece.image.getHeight()) / 10);
@@ -1143,6 +1188,64 @@ public class Api {
         piece.x += box[0];
         piece.y += box[1];
         return edited.getSubimage(box[0], box[1], box[2], box[3]);
+    }
+
+    /**
+     * Делит фигуру на отдельные — по обводке или по тому, что уже не соприкасается.
+     * <p>
+     * Слипшихся персонажей приходится расселять именно здесь: пока они в одной картинке, портрет
+     * из них не сделать. С обводкой отделяется тот, кого обвели; без неё — всё, что после правок
+     * распалось на несвязанные части. Исходная фигура при этом остаётся: из неё ещё будут доставать
+     * соседа, а лишнее в конце просто не отмечают.
+     *
+     * @param rawPoints обводка вокруг одного персонажа; пусто — делить по связности
+     */
+    private Response cutoutSplit(String name, String rawPoints, String min) {
+        SheetCutter.Piece piece = name == null ? null : pieces.get(name);
+        if (piece == null) {
+            return Response.error("фигура не найдена — разберите листы заново");
+        }
+        List<String> born = new ArrayList<>();
+        int[] points = points(rawPoints);
+        if (points.length >= 6) {
+            BufferedImage cut = Retouch.lasso(piece.image, points, true);
+            int[] box = Retouch.bounds(cut);
+            if (box == null) {
+                return Response.error("внутри обводки ничего нет");
+            }
+            born.add(add(piece, cut.getSubimage(box[0], box[1], box[2], box[3]),
+                    piece.x + box[0], piece.y + box[1]));
+        } else {
+            double minPart = min == null ? Cutout.MIN_PART : Double.parseDouble(min);
+            List<Cutout.Part> parts = Cutout.parts(piece.image, minPart);
+            if (parts.size() < 2) {
+                return Response.error("фигура пока цельная, делить нечего");
+            }
+            for (Cutout.Part part : parts) {
+                born.add(add(piece, part.image, piece.x + part.x, piece.y + part.y));
+            }
+        }
+        List<String> made = new ArrayList<>();
+        for (String child : born) {
+            made.add(pieceJson(pieces.get(child)));
+        }
+        return Response.json(Json.object()
+                .field("from", name)
+                .raw("pieces", Json.array(made))
+                .end());
+    }
+
+    /** Новая фигура рядом с прежней: имя получает букву, чтобы не спорить с нумерацией листа. */
+    private String add(SheetCutter.Piece parent, BufferedImage image, int x, int y) {
+        String base = parent.name.replaceFirst("\\.png$", "");
+        for (char letter = 'a'; letter <= 'z'; letter++) {
+            String name = base + "_" + letter + ".png";
+            if (!pieces.containsKey(name)) {
+                pieces.put(name, SheetCutter.piece(name, image, parent.sheet, x, y));
+                return name;
+            }
+        }
+        throw new IllegalStateException("слишком много частей у " + parent.name);
     }
 
     private Response cutoutUndo(String name) {

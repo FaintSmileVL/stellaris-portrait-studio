@@ -148,12 +148,8 @@ public class SheetCutter {
         int used = tolerance == AUTO ? Cutout.toleranceOf(image, field) : tolerance;
         BufferedImage transparent = tolerance == AUTO
                 ? Cutout.strip(image, holes) : Cutout.removeBackground(image, field, used, holes);
-        // заданный вручную допуск бывает мал для листа с пятнистым фоном: он почти не снялся.
-        // Прежде чем сдаться, пробуем мягче — авто-режим такое разбирает слоями сам
-        if (background(transparent) < MIN_BACKGROUND && tolerance != AUTO && used < Cutout.TOLERANCE) {
-            used = Cutout.TOLERANCE;
-            transparent = Cutout.removeBackground(image, field, used, holes);
-        }
+        // допуск, названный вручную, не подменяем: его называют как раз тогда, когда нужна тонкая
+        // резка, и молча заменить четвёрку на тридцатку значило бы сделать ровно обратное
         if (background(transparent) < MIN_BACKGROUND) {
             return new Sheet(file, BACKGROUND, used, List.of());
         }
@@ -163,6 +159,11 @@ public class SheetCutter {
         }
 
         return new Sheet(file, null, used, name(file, parts));
+    }
+
+    /** Фигура, собранная не разбором листа, а правкой: отделённый персонаж, часть слипшейся пары. */
+    public static Piece piece(String name, BufferedImage image, Path sheet, int x, int y) {
+        return new Piece(name, image, sheet, x, y);
     }
 
     /** Имена по листу: одна фигура — имя листа, несколько — с номером. */

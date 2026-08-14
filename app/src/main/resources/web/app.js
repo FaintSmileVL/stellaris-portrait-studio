@@ -1015,7 +1015,9 @@ function drawRetouch() {
     img.className = 'canvas';
     img.src = cutSrc(state.retouch, 512);
     img.draggable = false;
-    if (boxMode()) {
+    if (lassoMode()) {
+        img.onmousedown = event => startLasso(img, event);
+    } else if (boxMode()) {
         img.onmousedown = event => startRetouchBox(img, event);
     } else {
         img.onclick = event => retouchAt(img, event);
@@ -1025,6 +1027,85 @@ function drawRetouch() {
 
 function boxMode() {
     return state.retouchMode === 'crop' || state.retouchMode === 'wipe';
+}
+
+function lassoMode() {
+    return state.retouchMode === 'lasso' || state.retouchMode === 'take';
+}
+
+/**
+ * Обводка от руки. Рамка бессильна, когда двое персонажей стоят внахлёст: прямоугольник вокруг
+ * одного заденет второго. Обводка идёт по контуру, и ею же можно отселить соседа в свою картинку.
+ */
+function startLasso(img, event) {
+    event.preventDefault();
+    const box = img.getBoundingClientRect();
+    const size = state.cutSize[state.retouch];
+    if (!size) {
+        return;
+    }
+    const trace = document.createElement('canvas');
+    trace.className = 'trace';
+    trace.width = Math.round(box.width);
+    trace.height = Math.round(box.height);
+    trace.style.width = box.width + 'px';
+    trace.style.height = box.height + 'px';
+    $('#retouch-body').append(trace);
+    const pen = trace.getContext('2d');
+    pen.strokeStyle = '#5aa9e6';
+    pen.lineWidth = 2;
+    pen.beginPath();
+
+    const points = [];
+    const add = at => {
+        const x = at.clientX - box.left;
+        const y = at.clientY - box.top;
+        points.push(Math.round(x * size.width / box.width), Math.round(y * size.height / box.height));
+        pen.lineTo(x, y);
+        pen.stroke();
+    };
+    add(event);
+    const move = at => add(at);
+    const up = async () => {
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+        trace.remove();
+        if (points.length < 6) {
+            return;                                      // не обводка, а случайный щелчок
+        }
+        if (state.retouchMode === 'take') {
+            await splitOut(points.join(','));
+        } else {
+            await applyRetouch('lasso', 0, 0, 0, 0, points.join(','));
+        }
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+}
+
+/** Отделяет обведённое — или всё, что уже распалось, — в самостоятельные фигуры. */
+async function splitOut(points) {
+    let result;
+    try {
+        result = await api('cutout/split', {name: state.retouch, points: points || ''});
+    } catch (error) {
+        return;                                          // делить нечего — сообщение показано
+    }
+    const grid = Array.from(document.querySelectorAll('#cutout-result figure'))
+        .find(figure => figure.dataset.name === result.from);
+    result.pieces.forEach(piece => {
+        state.cutSize[piece.name] = {width: piece.width, height: piece.height};
+        state.cutPicked.push(piece.name);
+        state.cutTotal++;
+        const figure = cutFigure(piece);
+        if (grid) {
+            grid.parentNode.insertBefore(figure, grid.nextSibling);
+        } else {
+            $('#cutout-result').append(figure);
+        }
+    });
+    renderCutCount();
+    toast(t('retouch.made') + result.pieces.length);
 }
 
 /**
@@ -1078,12 +1159,12 @@ async function retouchAt(img, event) {
     await applyRetouch(mode, x, y);
 }
 
-async function applyRetouch(mode, x, y, width, height) {
+async function applyRetouch(mode, x, y, width, height, points) {
     let piece;
     try {
         piece = await api('cutout/edit', {
             name: state.retouch, mode: mode, x: x, y: y,
-            w: width || 0, h: height || 0,
+            w: width || 0, h: height || 0, points: points || '',
             tolerance: $('#retouch-tolerance').value
         });
     } catch (error) {
@@ -1119,9 +1200,9 @@ async function undoRetouch() {
 
 function setRetouchMode(mode) {
     state.retouchMode = mode;
-    ['erase', 'keep', 'restore', 'crop', 'wipe'].forEach(known =>
+    ['erase', 'keep', 'restore', 'crop', 'wipe', 'lasso', 'take'].forEach(known =>
         $('#retouch-' + known).classList.toggle('active', known === mode));
-    drawRetouch();                                       // рамка и щелчок висят на разных событиях
+    drawRetouch();                                       // рамка, обводка и щелчок — разные события
 }
 
 async function planCutout() {
@@ -1578,6 +1659,11 @@ $('#retouch-wipe').onclick = () => setRetouchMode('wipe');
 $('#retouch-neural').onclick = () => applyRetouch('neural', 0, 0);
 // а это — та же нейросеть, но поверх нынешнего состояния: сколько раз нажмут, столько и пройдёт
 $('#retouch-refine').onclick = () => applyRetouch('refine', 0, 0);
+// лист целиком возвращает всё, что потерялось при делении: разрезанного пополам персонажа, голову
+$('#retouch-whole').onclick = () => applyRetouch('whole', 0, 0);
+$('#retouch-split').onclick = () => splitOut('');
+$('#retouch-lasso').onclick = () => setRetouchMode('lasso');
+$('#retouch-take').onclick = () => setRetouchMode('take');
 $('#cutout-engine').onchange = () => refreshModel(true);
 $('#model-download').onclick = downloadModel;
 $('#retouch-undo').onclick = undoRetouch;

@@ -292,7 +292,9 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
 .grid.cut figure button { margin-top: 3px; padding: 1px 6px; font-size: 11px; }
 
 /* Правка идёт по самой картинке, поэтому она большая и на той же клетке, что миниатюры. */
-#retouch-body { text-align: center; }
+#retouch-body { text-align: center; position: relative; }
+/* След обводки ложится поверх картинки и мыши не мешает: события ловит она, а не он. */
+#retouch-body .trace { position: absolute; left: 50%; transform: translateX(-50%); top: 0; pointer-events: none; }
 #retouch-body .canvas {
     max-width: 100%;
     max-height: 60vh;

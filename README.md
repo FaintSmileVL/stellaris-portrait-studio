@@ -75,6 +75,14 @@ that figure out afresh. *Refine what is here* runs it over the figure in its cur
 keeping every edit you made: a pass can only take away, never bring back, so a colour pass, a wipe
 by hand and two runs of the model stack up rather than undo each other.
 
+The split into figures happens before anyone looks at it, and it can go wrong in ways a cropped
+piece cannot recover from — a character cut in half, a head left as a piece of its own. *Take the
+whole sheet* undoes that decision: the figure becomes the entire sheet again, and everything else
+is available from there. A pass of the model on it, then *Split apart*, and the sheet is divided
+along what actually holds together rather than along colour. Two characters standing over each other
+survive even that, and for them there is the lasso: draw around one and keep only him, or send him
+into a picture of his own and leave this one alone.
+
 Nothing is written until you pass `--apply` (or press Apply in the UI), and the previous versions
 of every touched file go to `.sps-backup` inside the mod. Every applied change leaves a restore
 point there: `restore` lists them, shows what each one touched, and puts the mod back — files the

@@ -78,6 +78,29 @@ class RetouchTest {
         assertEquals(255, wiped.getRGB(60, 60) >>> 24, "фигура за рамкой цела");
     }
 
+    /** Обводка нужна там, где рамка задевает соседа: линия идёт по контуру, а не по прямоугольнику. */
+    @Test
+    void оставляетТолькоОбведённоеОтРуки() {
+        BufferedImage figure = figure();
+        int[] around = {0, 0, 130, 0, 130, 120, 0, 120}; // вокруг левой фигуры
+
+        BufferedImage kept = Retouch.trim(Retouch.lasso(figure, around, true));
+
+        assertEquals(101, kept.getWidth(), "соседнее пятно осталось за обводкой");
+        assertEquals(255, kept.getRGB(50, 50) >>> 24);
+    }
+
+    @Test
+    void стираетОбведённоеКогдаПросятНаоборот() {
+        BufferedImage figure = figure();
+        int[] around = {190, 0, 250, 0, 250, 60, 190, 60};
+
+        BufferedImage wiped = Retouch.lasso(figure, around, false);
+
+        assertEquals(0, wiped.getRGB(210, 20) >>> 24, "обведённое пятно стёрто");
+        assertEquals(255, wiped.getRGB(60, 60) >>> 24, "фигура за обводкой цела");
+    }
+
     @Test
     void обрезаетПустыеПоля() {
         BufferedImage wide = new BufferedImage(200, 200, BufferedImage.TYPE_INT_ARGB);
