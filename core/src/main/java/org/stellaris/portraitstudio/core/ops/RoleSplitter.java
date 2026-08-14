@@ -275,6 +275,39 @@ public class RoleSplitter {
         return changeSet.add(Change.text(fileOf(slot), text.toString()));
     }
 
+    /**
+     * Четвёртая проверка: очищает ли список пустой {@code set = { portraits = { } }}.
+     * <p>
+     * Если да, общее лицо после очистки не нужно, и каждая должность получит строго свои портреты.
+     * Если пустой список игру не устраивает, в слоте покажется ваниль или дефолт — это тоже ответ.
+     */
+    public ChangeSet probeEmpty(String slot) throws IOException {
+        ChangeSet changeSet = new ChangeSet("Проверка пустого set на слоте " + slot);
+        List<String> portraits = portraitsOf(slot);
+        if (portraits.size() < LEADER_ROLES.size()) {
+            changeSet.note("Нужно хотя бы " + LEADER_ROLES.size() + " портрета в слоте");
+            return changeSet;
+        }
+
+        StringBuilder text = new StringBuilder();
+        text.append("# Проверка: очищает ли список пустой set, без общего лица.\n");
+        text.append("# Сгенерировано Stellaris Portrait Studio.\n");
+        text.append("portrait_groups = {\n\t").append(slot).append(" = {\n");
+        text.append("\t\tdefault = ").append(portraits.get(0)).append("\n");
+        text.append("\t\tleader = {\n");
+        text.append("\t\t\tset = { portraits = { } }\n");
+        for (int at = 0; at < LEADER_ROLES.size(); at++) {
+            String role = LEADER_ROLES.get(at);
+            String face = portraits.get(at);
+            text.append("\t\t\tadd = { trigger = { leader_class = ").append(role)
+                    .append(" } portraits = { ").append(face).append(" } }\n");
+            changeSet.note(role + ": " + face);
+        }
+        text.append("\t\t}\n\t}\n}\n");
+        changeSet.note("Лицо строго по должности — пустой set очищает; ваниль или общее лицо — нет");
+        return changeSet.add(Change.text(fileOf(slot), text.toString()));
+    }
+
     private Path fileOf(String slot) {
         return modDir.resolve(PortraitScanner.PORTRAITS_DIR).resolve(filePrefix + "roles_" + slot + ".txt");
     }

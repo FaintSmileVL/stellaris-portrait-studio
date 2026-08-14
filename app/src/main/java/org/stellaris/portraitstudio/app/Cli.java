@@ -109,6 +109,7 @@ public class Cli {
                         : "classes".equals(probe) ? splitter.probeClasses(slot)
                         : "classes-add".equals(probe) ? splitter.probeClasses(slot, "add")
                         : "trigger".equals(probe) ? splitter.probeTrigger(slot)
+                        : "empty".equals(probe) ? splitter.probeEmpty(slot)
                         : splitter.probe(slot);
                 return execute(plan, modDir, apply);
             }
