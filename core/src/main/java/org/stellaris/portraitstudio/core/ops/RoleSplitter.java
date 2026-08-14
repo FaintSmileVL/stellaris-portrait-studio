@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
  *   <li>условие работает только при {@code add}: {@code add = { trigger = { leader_class = … } }}
  *       отбирает по должности, тогда как несколько {@code set} с условиями подряд отдают всем
  *       первый список — условие там будто не проверяется;</li>
+ *   <li>пустой {@code set = { portraits = { } }} чистит список начисто, и должности достаются
+ *       ровно её лица, без общей примеси;</li>
  *   <li>список из нескольких имён даёт разные лица — так и получается разнообразие.</li>
  * </ul>
  */
@@ -149,10 +151,10 @@ public class RoleSplitter {
             text.append("\t\t}\n");
         }
 
-        // должности отбираются условием, а условие срабатывает только при add. Первым идёт set —
-        // он вытесняет ваниль и чужие объявления, поэтому в списке роли остаётся лишь одно чужое лицо
+        // должности отбираются условием, а условие срабатывает только при add. Пустой set в начале
+        // вычищает ваниль и чужие объявления начисто, поэтому должность получает ровно свои лица
         text.append("\t\tleader = {\n");
-        text.append("\t\t\tset = { portraits = { ").append(byRole.get("ruler").get(0)).append(" } }\n");
+        text.append("\t\t\tset = { portraits = { } }\n");
         for (String role : LEADER_ROLES) {
             text.append("\t\t\tadd = { trigger = { leader_class = ").append(role)
                     .append(" } portraits = { ").append(String.join(" ", byRole.get(role))).append(" } }\n");
