@@ -252,6 +252,7 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
 
 /* Сетка выбора картинок для импорта. */
 /* Слоты набора: одно лицо на слот — столько же вариантов видит игрок в конструкторе империи. */
+.grid.slots { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .grid.slots figure.slot { cursor: pointer; border: 1px solid var(--line); border-radius: 5px; padding: 4px; }
 .grid.slots figure.slot:hover { border-color: var(--accent); }
 .grid.slots figure.slot.vanilla { border-style: dashed; }

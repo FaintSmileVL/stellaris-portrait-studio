@@ -109,7 +109,8 @@
         <h2 id="slot-title"></h2>
         <button class="close" data-tip="tip.close" data-close="slot-panel">✕</button>
     </div>
-    <div id="slot-body" class="grid"></div>
+    <!-- сеткой становится содержимое, а не сама панель: иначе вложенная сетка живёт в одной колонке -->
+    <div id="slot-body"></div>
     <div class="panel-foot">
         <button id="fill-selected" class="primary" data-i18n="action.fillSelected" data-tip="tip.fillSelected">Distribute into selected</button>
         <span id="slot-selection" class="note"></span>
