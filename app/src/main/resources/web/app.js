@@ -1565,9 +1565,9 @@ $('#cutout-all').onclick = () => pickEveryCut(true);
 $('#cutout-none').onclick = () => pickEveryCut(false);
 $('#cutout-save').onclick = planCutout;
 $('#cutout-browse').onclick = () => openPicker($('#cutout-from').value.trim(), path => {
+    // папку выбрали — но разбор не начинаем: он может занять минуту, и решает это пользователь
     $('#cutout-from').value = path;
     localStorage.setItem('sps-cutout-from', path);
-    runCutout();
 });
 $('#retouch-erase').onclick = () => setRetouchMode('erase');
 $('#retouch-keep').onclick = () => setRetouchMode('keep');

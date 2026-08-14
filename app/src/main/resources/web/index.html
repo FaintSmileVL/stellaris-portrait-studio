@@ -122,18 +122,21 @@
             <button id="cutout-run" class="primary" data-i18n="action.cutout" data-tip="tip.cutout">Cut the figures out</button>
             <span id="cutout-progress" class="note"></span>
         </div>
-        <div class="toolbar">
-            <span id="cutout-picked" class="note"></span>
-            <button id="cutout-all" class="small" data-i18n="action.pickAll" data-tip="tip.pickAll">Tick every figure</button>
-            <button id="cutout-none" class="small" data-i18n="action.pickNone" data-tip="tip.pickNone">Untick everything</button>
-        </div>
-        <div id="cutout-result"></div>
+        <!-- Куда сложить и чем закончить — до сетки с фигурами: она вырастает на десятки экранов,
+             и всё, что стоит под ней, пришлось бы каждый раз искать прокруткой. -->
         <label data-i18n="cutout.target">Where to put the portraits</label>
         <div class="row">
             <input id="cutout-to" placeholder="…\cutout" data-tip="tip.cutoutTo">
             <button id="cutout-to-browse" data-i18n="action.browse" data-tip="tip.browse">Browse…</button>
         </div>
-        <button id="cutout-save" class="primary" data-i18n="action.saveCut" data-tip="tip.saveCut">Preview</button>
+        <div class="toolbar">
+            <button id="cutout-save" class="primary" data-i18n="action.saveCut" data-tip="tip.saveCut">Preview</button>
+            <span id="cutout-picked" class="note"></span>
+            <span class="spacer"></span>
+            <button id="cutout-all" class="small" data-i18n="action.pickAll" data-tip="tip.pickAll">Tick every figure</button>
+            <button id="cutout-none" class="small" data-i18n="action.pickNone" data-tip="tip.pickNone">Untick everything</button>
+        </div>
+        <div id="cutout-result"></div>
     </section>
 
     <section id="import" class="tab">
