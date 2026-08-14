@@ -24,10 +24,12 @@ public class RoleSplitter {
     /** Должности лидеров, которые различает игра. */
     public static final List<String> LEADER_ROLES = List.of("scientist", "admiral", "general", "governor");
 
+    private final Path gameDir;
     private final Path modDir;
     private final String filePrefix;
 
-    public RoleSplitter(Path modDir, String filePrefix) {
+    public RoleSplitter(Path gameDir, Path modDir, String filePrefix) {
+        this.gameDir = gameDir;
         this.modDir = modDir;
         this.filePrefix = filePrefix;
     }
@@ -35,6 +37,8 @@ public class RoleSplitter {
     public ChangeSet plan(String slot) throws IOException {
         ChangeSet changeSet = new ChangeSet("Портреты по ролям для слота " + slot);
         PortraitData mod = PortraitScanner.readPortraits(modDir);
+        int vanillaCount = gameDir == null ? 1
+                : SlotDistributor.vanillaCount(PortraitScanner.readPortraits(gameDir), slot);
         List<String> portraits = new ArrayList<>(mod.portraitsOf(slot));
         portraits.removeIf(name -> !mod.textures.containsKey(name));
         if (portraits.isEmpty()) {
@@ -61,16 +65,23 @@ public class RoleSplitter {
         text.append("\t").append(slot).append(" = {\n");
         text.append("\t\tdefault = ").append(portraits.get(0)).append("\n");
 
-        String all = String.join(" ", portraits);
-        // в конструкторе империи и для вида в целом выбор остаётся полным
-        text.append("\t\tgame_setup = { set = { portraits = { ").append(all).append(" } } }\n");
-        text.append("\t\tspecies = { set = { portraits = { ").append(all).append(" } } }\n");
+        // в конструкторе империи и для вида в целом выбор остаётся полным: ванильные имена
+        // вытесняются через set, а всё, что сверх их числа, дописывается add
+        for (String context : List.of("game_setup", "species")) {
+            text.append("\t\t").append(context).append(" = {\n");
+            for (String line : GroupWriter.lines(portraits, vanillaCount)) {
+                text.append("\t\t\t").append(line).append("\n");
+            }
+            text.append("\t\t}\n");
+        }
 
         text.append("\t\truler = { set = { portraits = { ")
                 .append(String.join(" ", byRole.get("ruler"))).append(" } } }\n");
 
         text.append("\t\tleader = {\n");
-        text.append("\t\t\tset = { portraits = { ").append(all).append(" } }\n");
+        for (String line : GroupWriter.lines(portraits, vanillaCount)) {
+            text.append("\t\t\t").append(line).append("\n");
+        }
         for (String role : LEADER_ROLES) {
             text.append("\t\t\tset = { trigger = { leader_class = ").append(role)
                     .append(" } portraits = { ").append(String.join(" ", byRole.get(role))).append(" } }\n");

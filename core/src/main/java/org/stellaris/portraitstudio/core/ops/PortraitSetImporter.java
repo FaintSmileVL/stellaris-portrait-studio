@@ -14,10 +14,13 @@ import java.util.Locale;
  * под единым именем и пишет файл правил, который перехватывает выбранный ванильный слот.
  */
 public class PortraitSetImporter {
+    private final Path gameDir;
     private final Path modDir;
     private final String filePrefix;
 
-    public PortraitSetImporter(Path modDir, String filePrefix) {
+    /** @param gameDir нужен, чтобы знать, сколько ванильных портретов вытесняет набор; может быть null */
+    public PortraitSetImporter(Path gameDir, Path modDir, String filePrefix) {
+        this.gameDir = gameDir;
         this.modDir = modDir;
         this.filePrefix = filePrefix;
     }
@@ -66,15 +69,9 @@ public class PortraitSetImporter {
         }
         text.append("}\n");
         text.append("portrait_groups = {\n");
-        text.append("\t").append(slot).append(" = {\n");
-        text.append("\t\tdefault = ").append(names.get(0)).append("\n");
-        String joined = String.join(" ", names);
-        // set очищает ванильный список; с add ванильные портреты остались бы в выборе
-        for (String context : new String[]{"game_setup", "species", "pop", "leader", "ruler"}) {
-            text.append("\t\t").append(context)
-                    .append(" = { set = { portraits = { ").append(joined).append(" } } }\n");
-        }
-        text.append("\t}\n");
+        int vanillaCount = gameDir == null ? 1
+                : SlotDistributor.vanillaCount(PortraitScanner.readPortraits(gameDir), slot);
+        GroupWriter.group(text, slot, names, vanillaCount);
         text.append("}\n");
 
         changeSet.add(Change.text(modDir.resolve(PortraitScanner.PORTRAITS_DIR)

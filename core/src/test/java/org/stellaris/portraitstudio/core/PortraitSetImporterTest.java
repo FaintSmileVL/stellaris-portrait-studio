@@ -41,8 +41,10 @@ class PortraitSetImporterTest {
         assertTrue(text.contains("neko_00 = { texturefile = \"gfx/models/portraits/neko/neko_00.png\""));
         assertTrue(text.contains("\tmam9 = {"));
         assertTrue(text.contains("default = neko_00"));
-        // add оставил бы ванильные портреты в списке слота
-        assertTrue(text.contains("species = { set = { portraits = { neko_00 neko_01 } } }"));
+        // ванильный mam9 показывает один портрет: столько же имён вытесняем через set,
+        // остальное дописываем add, иначе список не станет длиннее ванильного
+        assertTrue(text.contains("set = { portraits = { neko_00 } }"), text);
+        assertTrue(text.contains("add = { portraits = { neko_01 } }"), text);
     }
 
     @Test
@@ -67,7 +69,7 @@ class PortraitSetImporterTest {
     void takesOnlyTheChosenFiles() throws IOException {
         images("a.png", "b.png", "c.png");
 
-        ChangeSet plan = new PortraitSetImporter(mod, "zz_sps_")
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
                 .plan(source, List.of("a.png", "c.png"), "neko", "mam9");
 
         List<Change> images = ofKind(plan, Change.Kind.WRITE_IMAGE);
@@ -82,7 +84,7 @@ class PortraitSetImporterTest {
     void saysWhenChosenFilesAreGone() throws IOException {
         images("a.png");
 
-        ChangeSet plan = new PortraitSetImporter(mod, "zz_sps_")
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
                 .plan(source, List.of("removed.png"), "neko", "mam9");
 
         assertTrue(plan.isEmpty());
@@ -98,7 +100,7 @@ class PortraitSetImporterTest {
     }
 
     private ChangeSet plan() throws IOException {
-        return new PortraitSetImporter(mod, "zz_sps_").plan(source, "neko", "mam9");
+        return new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_").plan(source, "neko", "mam9");
     }
 
     private void images(String... names) throws IOException {

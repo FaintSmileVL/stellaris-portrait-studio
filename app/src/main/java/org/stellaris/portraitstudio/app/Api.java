@@ -604,7 +604,7 @@ public class Api {
         Path sourceDir = Paths.get(from);
         // папку назвали для импорта — значит из неё можно показывать миниатюры в предпросмотре
         session.openForImport(sourceDir.toAbsolutePath().normalize());
-        ChangeSet plan = new PortraitSetImporter(session.modDir(), Session.FILE_PREFIX)
+        ChangeSet plan = new PortraitSetImporter(session.gameDir(), session.modDir(), Session.FILE_PREFIX)
                 .plan(sourceDir, only, name, slot);
         return planResponse(plan);
     }

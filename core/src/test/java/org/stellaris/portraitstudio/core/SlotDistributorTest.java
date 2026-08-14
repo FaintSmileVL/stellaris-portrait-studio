@@ -24,9 +24,11 @@ class SlotDistributorTest {
 
         assertTrue(text.contains("\tmam1 = {"));
         assertTrue(text.contains("\tmam4 = {"));
-        // set, а не add: иначе ванильные портреты остались бы в списке слота
-        assertTrue(text.contains("species = { set = { portraits = { anime_00 } } }"));
-        assertTrue(text.contains("species = { set = { portraits = { anime_01 } } }"));
+        // ванильный mam1 показывает один портрет — его и вытесняем через set
+        assertTrue(text.contains("set = { portraits = { anime_00 } }"), text);
+        assertTrue(text.contains("set = { portraits = { anime_01 } }"), text);
+        // куску из одного портрета дописывать нечего
+        assertFalse(text.contains("add = {"), text);
     }
 
     @Test

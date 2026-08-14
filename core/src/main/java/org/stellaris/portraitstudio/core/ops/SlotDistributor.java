@@ -88,6 +88,7 @@ public class SlotDistributor {
             return changeSet;
         }
 
+        PortraitData vanilla = PortraitScanner.readPortraits(gameDir);
         StringBuilder text = new StringBuilder();
         text.append("# Раздача портретов по слотам набора ").append(set.name())
                 .append(" (класс ").append(set.speciesClass()).append(").\n");
@@ -99,15 +100,7 @@ public class SlotDistributor {
             if (part == null) {
                 continue;
             }
-            text.append("\t").append(slot).append(" = {\t\t# ").append(part.folder).append("\n");
-            text.append("\t\tdefault = ").append(part.portraits.get(0)).append("\n");
-            String joined = String.join(" ", part.portraits);
-            // set, а не add: группы сливаются с ванильными, и add оставил бы ваниль в выборе
-            for (String context : new String[]{"game_setup", "species", "pop", "leader", "ruler"}) {
-                text.append("\t\t").append(context)
-                        .append(" = { set = { portraits = { ").append(joined).append(" } } }\n");
-            }
-            text.append("\t}\n");
+            GroupWriter.group(text, slot, part.portraits, vanillaCount(vanilla, slot), part.folder);
             changeSet.note(slot + " <- " + part.folder + " (" + part.portraits.size() + ")");
         }
         text.append("}\n");
@@ -118,6 +111,14 @@ public class SlotDistributor {
         Path target = modDir.resolve(PortraitScanner.PORTRAITS_DIR)
                 .resolve(filePrefix + set.name() + "_slots.txt");
         return changeSet.add(Change.text(target, text.toString()));
+    }
+
+    /** Сколько портретов показывает ванильный слот: одиночный портрет — это один, группа — её список. */
+    static int vanillaCount(PortraitData vanilla, String slot) {
+        if (vanilla.groups.contains(slot)) {
+            return Math.max(1, vanilla.portraitsOf(slot).size());
+        }
+        return 1;
     }
 
     private PortraitSet findSet(String name) throws IOException {
