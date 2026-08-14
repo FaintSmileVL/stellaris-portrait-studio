@@ -4,3 +4,5 @@ out/
 .idea/
 *.iml
 *.log
+original/
+cutout/
