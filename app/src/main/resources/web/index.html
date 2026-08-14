@@ -21,6 +21,7 @@
     <button data-tab="setup" class="active" data-i18n="tab.setup" data-tip="tip.tab.setup">Setup</button>
     <button data-tab="coverage" data-i18n="tab.coverage" data-tip="tip.tab.coverage">Coverage</button>
     <button data-tab="issues" data-i18n="tab.issues" data-tip="tip.tab.issues">Issues</button>
+    <button data-tab="cutout" data-i18n="tab.cutout" data-tip="tip.tab.cutout">Cut out</button>
     <button data-tab="import" data-i18n="tab.import" data-tip="tip.tab.import">Import</button>
 </nav>
 
@@ -74,6 +75,50 @@
             <button id="scan-cancel" class="small hidden" data-i18n="action.cancel" data-tip="tip.cancel">Cancel</button>
         </div>
         <div id="issue-list"></div>
+    </section>
+
+    <section id="cutout" class="tab">
+        <p class="hint" data-i18n="cutout.hint">Art usually comes as a sheet: a flat background, a
+            couple of poses, a prop, a signature. Take the figures out of it and get portraits with
+            a transparent background, ready to import.</p>
+        <label data-i18n="cutout.folder">Folder with art sheets</label>
+        <div class="row">
+            <input id="cutout-from" placeholder="D:\art\sheets" data-tip="tip.cutoutFrom">
+            <button id="cutout-browse" data-i18n="action.browse" data-tip="tip.browse">Browse…</button>
+        </div>
+        <div class="row">
+            <label class="inline">
+                <span data-i18n="cutout.tolerance">Background tolerance</span>
+                <select id="cutout-tolerance" data-tip="tip.cutoutTolerance">
+                    <option value="0" data-i18n="cutout.auto">Auto</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                    <option value="30">30</option>
+                </select>
+            </label>
+            <label class="inline">
+                <span data-i18n="cutout.minPart">Smallest piece</span>
+                <select id="cutout-min" data-tip="tip.cutoutMin">
+                    <option value="0.005">0.5%</option>
+                    <option value="0.02" selected>2%</option>
+                    <option value="0.05">5%</option>
+                </select>
+            </label>
+            <button id="cutout-run" class="primary" data-i18n="action.cutout" data-tip="tip.cutout">Cut the figures out</button>
+            <span id="cutout-progress" class="note"></span>
+        </div>
+        <div class="toolbar">
+            <span id="cutout-picked" class="note"></span>
+            <button id="cutout-all" class="small" data-i18n="action.pickAll" data-tip="tip.pickAll">Tick every figure</button>
+            <button id="cutout-none" class="small" data-i18n="action.pickNone" data-tip="tip.pickNone">Untick everything</button>
+        </div>
+        <div id="cutout-result"></div>
+        <label data-i18n="cutout.target">Where to put the portraits</label>
+        <div class="row">
+            <input id="cutout-to" placeholder="…\cutout" data-tip="tip.cutoutTo">
+            <button id="cutout-to-browse" data-i18n="action.browse" data-tip="tip.browse">Browse…</button>
+        </div>
+        <button id="cutout-save" class="primary" data-i18n="action.saveCut" data-tip="tip.saveCut">Preview</button>
     </section>
 
     <section id="import" class="tab">

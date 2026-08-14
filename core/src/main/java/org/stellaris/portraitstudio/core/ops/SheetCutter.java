@@ -19,6 +19,7 @@ import java.util.Locale;
  * занимает слишком малую долю листа, лист пропускается.
  */
 public class SheetCutter {
+    private static final String TITLE = "Вырезание портретов из листов";
     /** Если фоном оказалось меньше этой доли листа, значит фон не однотонный — не наш случай. */
     private static final double MIN_BACKGROUND = 0.15;
     /** Подобрать допуск по самому листу. */
@@ -109,7 +110,7 @@ public class SheetCutter {
 
     /** Что записать: только отмеченные фигуры, если список задан, иначе все. */
     public ChangeSet plan(List<Sheet> sheets, Collection<String> chosen) {
-        ChangeSet changeSet = new ChangeSet("Вырезание портретов из листов");
+        ChangeSet changeSet = new ChangeSet(TITLE);
         if (sheets.isEmpty()) {
             changeSet.note("В папке нет картинок поддерживаемых форматов");
             return changeSet;
@@ -131,6 +132,16 @@ public class SheetCutter {
         }
         changeSet.note("Листов разобрано: " + (sheets.size() - skipped) + " из " + sheets.size());
         changeSet.note("Портретов вырезано: " + cut);
+        return changeSet;
+    }
+
+    /** Записать готовые фигуры: интерфейс отбирает их поштучно и разбирает листы по одному. */
+    public static ChangeSet plan(Collection<Piece> pieces, Path targetDir) {
+        ChangeSet changeSet = new ChangeSet(TITLE);
+        for (Piece piece : pieces) {
+            changeSet.add(Change.picture(targetDir.resolve(piece.name), piece.image));
+        }
+        changeSet.note("Портретов вырезано: " + pieces.size());
         return changeSet;
     }
 

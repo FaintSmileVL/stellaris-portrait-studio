@@ -10,6 +10,7 @@ import org.stellaris.portraitstudio.core.audit.AuditReport;
 import org.stellaris.portraitstudio.core.audit.Auditor;
 import org.stellaris.portraitstudio.core.audit.Issue;
 import org.stellaris.portraitstudio.core.audit.SetCoverage;
+import org.stellaris.portraitstudio.core.img.Cutout;
 import org.stellaris.portraitstudio.core.img.Images;
 import org.stellaris.portraitstudio.core.ops.Applier;
 import org.stellaris.portraitstudio.core.ops.Change;
@@ -18,6 +19,7 @@ import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
 import org.stellaris.portraitstudio.core.ops.RoleSplitter;
+import org.stellaris.portraitstudio.core.ops.SheetCutter;
 import org.stellaris.portraitstudio.core.ops.SlotDistributor;
 
 import javax.imageio.ImageIO;
@@ -40,6 +42,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public class Api {
     /** Сколько миниатюр показываем на папку: их читает диск, а решение принимается по первым. */
     private static final int PREVIEW_LIMIT = 60;
+    /** Сколько вырезанных фигур держим в памяти до записи на диск. */
+    private static final int CUT_LIMIT = 400;
 
     /** Ответ сервера: статус, тип и тело. */
     public static class Response {
@@ -86,6 +90,18 @@ public class Api {
 
     private final Session session;
     private final AtomicReference<Scan> scan = new AtomicReference<>();
+    /**
+     * Вырезанные фигуры последнего разбора. Файлов у них ещё нет — пользователь смотрит и решает,
+     * что оставить, поэтому они ждут здесь. Старшие вытесняются: держать в памяти целую папку
+     * листов ни к чему, а вернуться к ним можно повторным разбором.
+     */
+    private final Map<String, SheetCutter.Piece> pieces = java.util.Collections.synchronizedMap(
+            new LinkedHashMap<>(16, 0.75f, false) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, SheetCutter.Piece> eldest) {
+                    return size() > CUT_LIMIT;
+                }
+            });
 
     public Api(Session session) {
         this.session = session;
@@ -136,6 +152,14 @@ public class Api {
                 return images(query.get("path"), query.get("offset"), query.get("limit"));
             case "thumb":
                 return thumb(query.get("path"), query.get("size"));
+            case "cutout/sheets":
+                return cutoutSheets(query.get("from"));
+            case "cutout/sheet":
+                return cutoutSheet(query.get("path"), query.get("tolerance"), query.get("min"));
+            case "cutout/piece":
+                return cutoutPiece(query.get("name"), query.get("size"));
+            case "plan/cutout":
+                return planCutout(query.get("to"), query.get("pieces"));
             default:
                 return Response.error("неизвестный запрос: " + path);
         }
@@ -680,11 +704,17 @@ public class Api {
     }
 
     private Response planResponse(ChangeSet plan) {
+        return planResponse(plan, null);
+    }
+
+    /** @param base папка правки, если это не сам мод: пути в списке показываем относительно неё */
+    private Response planResponse(ChangeSet plan, Path base) {
+        Path root = base == null ? session.modDir() : base;
         List<String> changes = new ArrayList<>();
         for (Change change : plan.changes()) {
             changes.add(Json.object()
                     .field("kind", change.kind().name())
-                    .field("target", session.modDir().relativize(change.target()).toString())
+                    .field("target", root.relativize(change.target()).toString())
                     .field("exists", Files.exists(change.target()))
                     .field("preview", change.kind() == Change.Kind.WRITE_TEXT
                             ? shorten(change.text()) : String.valueOf(change.imageSource()))
@@ -694,7 +724,7 @@ public class Api {
                     .raw("size", sizes(change))
                     .end());
         }
-        String id = plan.isEmpty() ? null : session.remember(plan);
+        String id = plan.isEmpty() ? null : session.remember(plan, base);
         return Response.json(Json.object()
                 .field("id", id)
                 .field("title", plan.title())
@@ -742,7 +772,7 @@ public class Api {
         if (plan == null) {
             return Response.error("план не найден — соберите его заново");
         }
-        Applier.Result result = new Applier(session.modDir()).apply(plan);
+        Applier.Result result = new Applier(session.base(id)).apply(plan);
         session.forget(id);
         scan.set(null);                                  // мод изменился: прошлый поиск копий устарел
         return Response.json(Json.object()
@@ -841,6 +871,99 @@ public class Api {
         int size = rawSize == null ? 160 : Math.max(32, Math.min(512, Integer.parseInt(rawSize)));
         byte[] png = Thumbs.get(file, size);
         return new Response(200, "image/png", png);
+    }
+
+    /** Листы, которые предстоит разобрать. Сам разбор идёт по одному — страница показывает ход. */
+    private Response cutoutSheets(String from) throws IOException {
+        if (from == null || from.isEmpty()) {
+            return Response.error("нужен путь к папке");
+        }
+        Path dir = Paths.get(from).toAbsolutePath().normalize();
+        if (!Files.isDirectory(dir)) {
+            return Response.error("не папка: " + dir);
+        }
+        List<String> sheets = new ArrayList<>();
+        for (Path file : Images.listImages(dir)) {
+            sheets.add(Json.object()
+                    .field("name", file.getFileName().toString())
+                    .field("path", file.toString())
+                    .end());
+        }
+        pieces.clear();                                  // прошлый разбор больше не показывают
+        return Response.json(Json.object()
+                .field("path", dir.toString())
+                .raw("sheets", Json.array(sheets))
+                .end());
+    }
+
+    /**
+     * Разбирает один лист и запоминает вырезанное. Картинок на диске ещё нет: до записи в мод они
+     * живут только здесь, а страница берёт их через {@code cutout/piece}.
+     */
+    private Response cutoutSheet(String path, String tolerance, String min) {
+        if (path == null || path.isEmpty()) {
+            return Response.error("нужен путь к листу");
+        }
+        Path file = Paths.get(path).toAbsolutePath().normalize();
+        SheetCutter.Sheet sheet = SheetCutter.cut(file,
+                tolerance == null ? SheetCutter.AUTO : Integer.parseInt(tolerance),
+                min == null ? Cutout.MIN_PART : Double.parseDouble(min));
+
+        List<String> cut = new ArrayList<>();
+        for (SheetCutter.Piece piece : sheet.pieces) {
+            pieces.put(piece.name, piece);
+            cut.add(Json.object()
+                    .field("name", piece.name)
+                    .field("width", piece.image.getWidth())
+                    .field("height", piece.image.getHeight())
+                    .end());
+        }
+        return Response.json(Json.object()
+                .field("name", file.getFileName().toString())
+                .field("skipped", sheet.skipped)
+                .field("tolerance", sheet.tolerance)
+                .raw("pieces", Json.array(cut))
+                .end());
+    }
+
+    /** Миниатюра вырезанной фигуры прямо из памяти: файла для неё пока не существует. */
+    private Response cutoutPiece(String name, String rawSize) throws IOException {
+        SheetCutter.Piece piece = name == null ? null : pieces.get(name);
+        if (piece == null) {
+            return new Response(404, "text/plain", "нет такой фигуры".getBytes(StandardCharsets.UTF_8));
+        }
+        int size = rawSize == null ? 160 : Math.max(32, Math.min(512, Integer.parseInt(rawSize)));
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        ImageIO.write(Images.thumbnail(piece.image, size), "png", buffer);
+        return new Response(200, "image/png", buffer.toByteArray());
+    }
+
+    /** @param chosen имена отмеченных фигур через '|'; пусто — всё, что нашлось */
+    private Response planCutout(String to, String chosen) {
+        if (!session.ready()) {
+            return Response.error("сначала выберите игру и мод");
+        }
+        if (to == null || to.isEmpty()) {
+            return Response.error("нужна папка, куда сложить портреты");
+        }
+        List<String> wanted = chosen == null || chosen.isEmpty()
+                ? new ArrayList<>(pieces.keySet()) : Arrays.asList(chosen.split("\\|"));
+        List<SheetCutter.Piece> ready = new ArrayList<>();
+        for (String name : wanted) {
+            SheetCutter.Piece piece = pieces.get(name);
+            if (piece != null) {
+                ready.add(piece);
+            }
+        }
+        if (ready.isEmpty()) {
+            return Response.error("не выбрано ни одной фигуры");
+        }
+        Path target = Paths.get(to).toAbsolutePath().normalize();
+        // папку можно назвать любую, поэтому и откат ведём от неё: под модом это его же бэкап
+        Path base = target.startsWith(session.modDir().toAbsolutePath().normalize())
+                ? session.modDir() : target;
+        session.openForImport(target);                   // оттуда сразу пойдёт импорт в набор
+        return planResponse(SheetCutter.plan(ready, target), base);
     }
 
     /** Кэш миниатюр: сетка из тысяч портретов иначе перегружает и диск, и браузер. */

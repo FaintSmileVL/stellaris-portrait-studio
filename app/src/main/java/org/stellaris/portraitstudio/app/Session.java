@@ -21,6 +21,8 @@ public class Session {
     private volatile Path importDir;
 
     private final Map<String, ChangeSet> plans = new ConcurrentHashMap<>();
+    /** Куда правка ляжет, если это не сам мод: нарезку складывают и в стороннюю папку. */
+    private final Map<String, Path> bases = new ConcurrentHashMap<>();
     private final AtomicInteger planCounter = new AtomicInteger();
 
     public Path gameDir() {
@@ -56,8 +58,16 @@ public class Session {
 
     /** Кладёт план в ожидание подтверждения и возвращает его идентификатор. */
     public String remember(ChangeSet changeSet) {
+        return remember(changeSet, null);
+    }
+
+    /** @param base папка, относительно которой правка применяется и откатывается; null — сам мод */
+    public String remember(ChangeSet changeSet, Path base) {
         String id = "plan-" + planCounter.incrementAndGet();
         plans.put(id, changeSet);
+        if (base != null) {
+            bases.put(id, base);
+        }
         return id;
     }
 
@@ -65,7 +75,12 @@ public class Session {
         return plans.get(id);
     }
 
+    public Path base(String id) {
+        return bases.getOrDefault(id, modDir);
+    }
+
     public void forget(String id) {
         plans.remove(id);
+        bases.remove(id);
     }
 }

@@ -73,6 +73,10 @@ const state = {
     importOffset: 0,
     importTotal: 0,
     pickedDupes: [],
+    cutPicked: [],
+    cutTotal: 0,
+    cutRun: 0,
+    cutTarget: null,
     shownIssues: [],
     renumber: localStorage.getItem('sps-renumber') !== '',
     game: null,
@@ -790,10 +794,15 @@ function smallThumb(path) {
 }
 
 function showZoom(anchor, path) {
+    showZoomSrc(anchor, `/api/thumb?token=${TOKEN}&size=360&path=${encodeURIComponent(path)}`);
+}
+
+/** У вырезанной фигуры файла ещё нет, поэтому увеличение берёт её по своему адресу. */
+function showZoomSrc(anchor, src) {
     const zoom = $('#zoom');
     zoom.innerHTML = '';
     const big = document.createElement('img');
-    big.src = `/api/thumb?token=${TOKEN}&size=360&path=${encodeURIComponent(path)}`;
+    big.src = src;
     zoom.append(big);
     const box = anchor.getBoundingClientRect();
     // окошко держим у картинки, но не даём ему уехать за нижний край экрана
@@ -804,6 +813,136 @@ function showZoom(anchor, path) {
 
 function hideZoom() {
     $('#zoom').classList.add('hidden');
+}
+
+/* ---------- Нарезка листов ---------- */
+
+/**
+ * Листы разбираются по одному, а не папкой целиком: на сорок картинок уходит около минуты, и всё
+ * это время страница должна показывать, что происходит, а не молчать. Заодно готовые фигуры видно
+ * сразу — можно начинать отмечать, пока остальное считается.
+ */
+async function runCutout() {
+    const from = $('#cutout-from').value.trim();
+    if (!from) {
+        return;
+    }
+    const result = $('#cutout-result');
+    result.innerHTML = '';
+    state.cutPicked = [];
+    state.cutTotal = 0;
+    renderCutCount();
+
+    let listing;
+    try {
+        listing = await api('cutout/sheets', {from: from});
+    } catch (error) {
+        return;                                          // папки нет — сообщение уже показано
+    }
+    if (!listing.sheets.length) {
+        $('#cutout-progress').textContent = t('import.empty');
+        return;
+    }
+    const run = state.cutRun = (state.cutRun || 0) + 1;
+    const params = {tolerance: $('#cutout-tolerance').value, min: $('#cutout-min').value};
+    let done = 0;
+    for (const sheet of listing.sheets) {
+        if (state.cutRun !== run) {
+            return;                                      // разбор запустили заново, этот больше не нужен
+        }
+        $('#cutout-progress').textContent = `${++done} / ${listing.sheets.length}`;
+        try {
+            renderCutSheet(await api('cutout/sheet', Object.assign({path: sheet.path}, params)));
+        } catch (error) {
+            // лист не прочитался: он уже отмечен в списке, разбор продолжается
+        }
+    }
+    $('#cutout-progress').textContent = `${t('cutout.done')}${state.cutTotal}`;
+}
+
+function renderCutSheet(sheet) {
+    const block = document.createElement('div');
+    block.className = 'sheet';
+    const head = document.createElement('div');
+    head.className = 'head';
+    head.textContent = sheet.name;
+    block.append(head);
+
+    if (sheet.skipped) {
+        const why = document.createElement('span');
+        why.className = 'note';
+        why.textContent = t('cutout.skip.' + sheet.skipped);
+        head.append(why);
+        $('#cutout-result').append(block);
+        return;
+    }
+
+    const grid = document.createElement('div');
+    grid.className = 'grid cut';
+    sheet.pieces.forEach(piece => {
+        state.cutPicked.push(piece.name);
+        state.cutTotal++;
+        grid.append(cutFigure(piece));
+    });
+    block.append(grid);
+    $('#cutout-result').append(block);
+    renderCutCount();
+}
+
+function cutFigure(piece) {
+    const figure = document.createElement('figure');
+    figure.className = 'picked';
+    figure.dataset.name = piece.name;
+    const img = document.createElement('img');
+    const src = `/api/cutout/piece?token=${TOKEN}&size=160&name=${encodeURIComponent(piece.name)}`;
+    img.src = src;
+    img.loading = 'lazy';
+    img.onmouseenter = () => showZoomSrc(img,
+        `/api/cutout/piece?token=${TOKEN}&size=360&name=${encodeURIComponent(piece.name)}`);
+    img.onmouseleave = hideZoom;
+    const caption = document.createElement('figcaption');
+    caption.textContent = `${piece.width}×${piece.height}`;
+    figure.append(img, caption);
+    figure.onclick = () => pickCut(piece.name, !state.cutPicked.includes(piece.name));
+    return figure;
+}
+
+/** Отмечаем поштучно: на листе рядом с персонажем попадаются гриб, веточка и подпись художника. */
+function pickCut(name, picked) {
+    state.cutPicked = state.cutPicked.filter(known => known !== name);
+    if (picked) {
+        state.cutPicked.push(name);
+    }
+    Array.from(document.querySelectorAll('#cutout-result figure'))
+        .filter(figure => figure.dataset.name === name)
+        .forEach(figure => figure.classList.toggle('picked', picked));
+    renderCutCount();
+}
+
+function pickEveryCut(picked) {
+    const figures = Array.from(document.querySelectorAll('#cutout-result figure'));
+    state.cutPicked = picked ? figures.map(figure => figure.dataset.name) : [];
+    figures.forEach(figure => figure.classList.toggle('picked', picked));
+    renderCutCount();
+}
+
+function renderCutCount() {
+    $('#cutout-picked').textContent = state.cutTotal
+        ? `${t('cutout.picked')}${state.cutPicked.length} / ${state.cutTotal}` : '';
+    $('#cutout-save').disabled = !state.cutPicked.length;
+}
+
+async function planCutout() {
+    const to = $('#cutout-to').value.trim() || defaultCutTarget();
+    $('#cutout-to').value = to;
+    localStorage.setItem('sps-cutout-to', to);
+    state.cutTarget = to;                                // после записи оттуда сразу пойдёт импорт
+    showPlan(await api('plan/cutout', {to: to, pieces: state.cutPicked.join('|')}));
+}
+
+/** По умолчанию кладём рядом с модом: оттуда портреты и импортируются в набор. */
+function defaultCutTarget() {
+    return state.mod ? state.mod.replace(/[\\/]+$/, '') + '\\cutout' : '';
 }
 
 /* ---------- Plans ---------- */
@@ -1089,6 +1228,13 @@ async function applyPlan() {
     $('#plan-apply').disabled = true;
     $('#plan-panel').classList.add('hidden');
     toast(t('plan.applied') + result.written + t('plan.appliedRemoved') + result.deleted);
+    // нарезанные портреты только что легли на диск — дальше их импортируют, папка уже известна
+    if (state.cutTarget) {
+        $('#import-from').value = state.cutTarget;
+        localStorage.setItem('sps-import-from', state.cutTarget);
+        await showImportPreview(state.cutTarget);
+        state.cutTarget = null;
+    }
     await refreshAudit();
 }
 
@@ -1219,6 +1365,23 @@ $('#import-browse').onclick = () => openPicker($('#import-from').value.trim(), p
     }
     showImportPreview(path);
 });
+$('#cutout-from').value = localStorage.getItem('sps-cutout-from') || '';
+$('#cutout-to').value = localStorage.getItem('sps-cutout-to') || '';
+renderCutCount();                                        // сохранять пока нечего — кнопка серая
+$('#cutout-run').onclick = runCutout;
+$('#cutout-all').onclick = () => pickEveryCut(true);
+$('#cutout-none').onclick = () => pickEveryCut(false);
+$('#cutout-save').onclick = planCutout;
+$('#cutout-browse').onclick = () => openPicker($('#cutout-from').value.trim(), path => {
+    $('#cutout-from').value = path;
+    localStorage.setItem('sps-cutout-from', path);
+    runCutout();
+});
+$('#cutout-to-browse').onclick = () => openPicker($('#cutout-to').value.trim() || defaultCutTarget(),
+    path => {
+        $('#cutout-to').value = path;
+        localStorage.setItem('sps-cutout-to', path);
+    });
 $('#picker-choose').onclick = () => {
     $('#picker-panel').classList.add('hidden');
     if (picker.onPick) {
