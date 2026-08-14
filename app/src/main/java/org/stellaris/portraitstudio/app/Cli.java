@@ -108,6 +108,7 @@ public class Cli {
                 ChangeSet plan = probe == null ? splitter.plan(slot)
                         : "classes".equals(probe) ? splitter.probeClasses(slot)
                         : "classes-add".equals(probe) ? splitter.probeClasses(slot, "add")
+                        : "trigger".equals(probe) ? splitter.probeTrigger(slot)
                         : splitter.probe(slot);
                 return execute(plan, modDir, apply);
             }

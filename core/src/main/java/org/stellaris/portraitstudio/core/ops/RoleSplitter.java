@@ -217,6 +217,40 @@ public class RoleSplitter {
         return changeSet.add(Change.text(fileOf(slot), text.toString()));
     }
 
+    /**
+     * Третья проверка, самая чистая: работает ли условие вообще.
+     * <p>
+     * set очищает список — это уже подтверждено, — и оставляет одно лицо. Следом одно-единственное
+     * add с условием на учёного добавляет второе. Тогда у учёных лицо будет одним из двух, а у всех
+     * остальных — только первое. Второе лицо у командующего означает, что условие не вычисляется.
+     */
+    public ChangeSet probeTrigger(String slot) throws IOException {
+        ChangeSet changeSet = new ChangeSet("Проверка условия leader_class на слоте " + slot);
+        List<String> portraits = portraitsOf(slot);
+        if (portraits.size() < 2) {
+            changeSet.note("Нужно хотя бы два портрета в слоте");
+            return changeSet;
+        }
+        String common = portraits.get(0);
+        String forScientist = portraits.get(1);
+
+        StringBuilder text = new StringBuilder();
+        text.append("# Проверка: вычисляется ли leader_class внутри группы.\n");
+        text.append("# Сгенерировано Stellaris Portrait Studio.\n");
+        text.append("portrait_groups = {\n\t").append(slot).append(" = {\n");
+        text.append("\t\tdefault = ").append(common).append("\n");
+        text.append("\t\tleader = {\n");
+        text.append("\t\t\tset = { portraits = { ").append(common).append(" } }\n");
+        text.append("\t\t\tadd = { trigger = { leader_class = scientist } portraits = { ")
+                .append(forScientist).append(" } }\n");
+        text.append("\t\t}\n\t}\n}\n");
+
+        changeSet.note("всем лидерам: " + common);
+        changeSet.note("учёным вдобавок: " + forScientist);
+        changeSet.note("Если второе лицо встретится у командующего или чиновника — условие не работает");
+        return changeSet.add(Change.text(fileOf(slot), text.toString()));
+    }
+
     private Path fileOf(String slot) {
         return modDir.resolve(PortraitScanner.PORTRAITS_DIR).resolve(filePrefix + "roles_" + slot + ".txt");
     }
