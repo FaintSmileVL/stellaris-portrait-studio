@@ -2,6 +2,8 @@ package org.stellaris.portraitstudio.core.ops;
 
 import org.stellaris.portraitstudio.core.img.Cutout;
 import org.stellaris.portraitstudio.core.img.Images;
+import org.stellaris.portraitstudio.core.img.Models;
+import org.stellaris.portraitstudio.core.img.Segmenter;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -24,6 +26,8 @@ public class SheetCutter {
     private static final double MIN_BACKGROUND = 0.15;
     /** Подобрать допуск по самому листу. */
     public static final int AUTO = 0;
+    /** Насколько уверенной должна быть нейросеть, чтобы пиксель остался фигурой. */
+    private static final int NEURAL_CUT = 40;
 
     /** Почему лист не разобран — код, чтобы интерфейс сказал это на своём языке. */
     public static final String UNREADABLE = "unreadable";
@@ -78,11 +82,50 @@ public class SheetCutter {
     }
 
     public List<Sheet> cut(int tolerance, double minPart, boolean holes) throws IOException {
+        return cut(tolerance, minPart, holes, false);
+    }
+
+    /**
+     * @param neural разбирать нейросетью вместо цвета фона. Модель поднимается один раз на всю
+     *               папку: подъём стоит секунды и сотни мегабайт памяти
+     */
+    public List<Sheet> cut(int tolerance, double minPart, boolean holes, boolean neural)
+            throws IOException {
+        List<Path> files = Images.listImages(sourceDir);
         List<Sheet> sheets = new ArrayList<>();
-        for (Path file : Images.listImages(sourceDir)) {
-            sheets.add(cut(file, tolerance, minPart, holes));
+        if (!neural) {
+            for (Path file : files) {
+                sheets.add(cut(file, tolerance, minPart, holes));
+            }
+            return sheets;
+        }
+        try (Segmenter segmenter = new Segmenter(Models.runtime(), Models.model())) {
+            for (Path file : files) {
+                sheets.add(cutByModel(file, segmenter, minPart));
+            }
         }
         return sheets;
+    }
+
+    /** Разбор нейросетью: она выдаёт саму фигуру, а делить лист на куски мы умеем и так. */
+    public static Sheet cutByModel(Path file, Segmenter segmenter, double minPart) {
+        BufferedImage image;
+        try {
+            image = Images.read(file);
+        } catch (IOException | RuntimeException broken) {
+            return new Sheet(file, UNREADABLE, 0, List.of());
+        }
+        BufferedImage transparent;
+        try {
+            transparent = segmenter.cut(image, NEURAL_CUT);
+        } catch (IOException failed) {
+            return new Sheet(file, UNREADABLE, 0, List.of());
+        }
+        List<Cutout.Part> parts = Cutout.parts(transparent, minPart);
+        if (parts.isEmpty()) {
+            return new Sheet(file, EMPTY, 0, List.of());
+        }
+        return new Sheet(file, null, 0, name(file, parts));
     }
 
     public static Sheet cut(Path file, int tolerance, double minPart) {
@@ -119,6 +162,11 @@ public class SheetCutter {
             return new Sheet(file, EMPTY, used, List.of());
         }
 
+        return new Sheet(file, null, used, name(file, parts));
+    }
+
+    /** Имена по листу: одна фигура — имя листа, несколько — с номером. */
+    private static List<Piece> name(Path file, List<Cutout.Part> parts) {
         String base = file.getFileName().toString().replaceFirst("\\.[^.]+$", "");
         List<Piece> pieces = new ArrayList<>();
         for (int at = 0; at < parts.size(); at++) {
@@ -127,7 +175,7 @@ public class SheetCutter {
             Cutout.Part part = parts.get(at);
             pieces.add(new Piece(name, part.image, file, part.x, part.y));
         }
-        return new Sheet(file, null, used, pieces);
+        return pieces;
     }
 
     /** Что записать: только отмеченные фигуры, если список задан, иначе все. */
@@ -169,7 +217,11 @@ public class SheetCutter {
 
     /** Разобрать папку и записать всё, что нашлось, — путь командной строки. */
     public ChangeSet plan(double minPart, boolean holes) throws IOException {
-        return plan(cut(AUTO, minPart, holes), null);
+        return plan(minPart, holes, false);
+    }
+
+    public ChangeSet plan(double minPart, boolean holes, boolean neural) throws IOException {
+        return plan(cut(AUTO, minPart, holes, neural), null);
     }
 
     private static String reason(String skipped) {

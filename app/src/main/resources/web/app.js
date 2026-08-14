@@ -853,7 +853,8 @@ async function runCutout() {
     const params = {
         tolerance: $('#cutout-tolerance').value,
         min: $('#cutout-min').value,
-        holes: $('#cutout-holes').checked ? '1' : '0'
+        holes: $('#cutout-holes').checked ? '1' : '0',
+        engine: $('#cutout-engine').value
     };
     let done = 0;
     for (const sheet of listing.sheets) {
@@ -953,6 +954,45 @@ function renderCutCount() {
     $('#cutout-picked').textContent = state.cutTotal
         ? `${t('cutout.picked')}${state.cutPicked.length} / ${state.cutTotal}` : '';
     $('#cutout-save').disabled = !state.cutPicked.length;
+}
+
+/* ---------- Нейросеть ---------- */
+
+/**
+ * Модель не встроена в приложение: вместе с рантаймом она весит под три сотни мегабайт, а нужна
+ * не всем — заливка разбирает большинство листов и делает это в сотни раз быстрее. Поэтому её
+ * качают по требованию, и до тех пор в этом месте стоит кнопка, а не ошибка.
+ */
+async function refreshModel(loud) {
+    let model;
+    try {
+        model = await api('cutout/model', {}, true);
+    } catch (error) {
+        return null;
+    }
+    const state = $('#model-state');
+    const button = $('#model-download');
+    // допуск и просветы — это про заливку по цвету, нейросети они ничего не говорят
+    const neural = $('#cutout-engine').value === 'neural';
+    $('#cutout-tolerance').disabled = neural;
+    $('#cutout-holes').disabled = neural;
+    if (model.ready) {
+        state.textContent = loud ? t('model.ready') : '';
+        button.classList.add('hidden');
+    } else if (model.downloading) {
+        state.textContent = `${t('model.downloading')}${model.done} / ${model.total} ${t('model.mb')}`;
+        button.classList.add('hidden');
+        setTimeout(() => refreshModel(true), 1500);
+    } else {
+        state.textContent = model.error || `${t('model.need')}${model.megabytes} ${t('model.mb')}`;
+        button.classList.toggle('hidden', $('#cutout-engine').value !== 'neural');
+    }
+    return model;
+}
+
+async function downloadModel() {
+    await api('cutout/model/download');
+    refreshModel(true);
 }
 
 /* ---------- Правка фигуры ---------- */
@@ -1534,6 +1574,10 @@ $('#retouch-keep').onclick = () => setRetouchMode('keep');
 $('#retouch-restore').onclick = () => setRetouchMode('restore');
 $('#retouch-crop').onclick = () => setRetouchMode('crop');
 $('#retouch-wipe').onclick = () => setRetouchMode('wipe');
+// нейросеть здесь не режим, а разовое действие: она перерезает эту фигуру заново
+$('#retouch-neural').onclick = () => applyRetouch('neural', 0, 0);
+$('#cutout-engine').onchange = () => refreshModel(true);
+$('#model-download').onclick = downloadModel;
 $('#retouch-undo').onclick = undoRetouch;
 $('#cutout-to-browse').onclick = () => openPicker($('#cutout-to').value.trim() || defaultCutTarget(),
     path => {
@@ -1574,5 +1618,6 @@ $('#scan-cancel').onclick = async () => {
         $('#lang').value = 'en';
     }
     applyLanguage();
+    refreshModel(false);
     loadSetup().catch(error => toast(String(error)));
 })();

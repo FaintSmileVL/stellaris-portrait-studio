@@ -62,6 +62,14 @@ the same paint as the dress, and a figure painted in the colour of the paper rea
 keep only what you clicked, bring back paint that was taken off, or drag a box to crop to it or
 clear it. Ctrl+Z takes back the last click.
 
+Where colour cannot help at all — a character standing in a swirl of effects, a painted backdrop —
+there is a neural net that understands where the character is. It runs on your own machine: no
+account, no fees, nothing sent anywhere, and no internet beyond the one download. That download is
+about 260 MB (the model and its runtime), it goes to your user data folder, and the tab offers it
+when you pick that mode; `model --download` does the same from the command line. Expect a second or
+two per sheet against the instant colour pass, which is why it is a choice rather than the default —
+and why *Fix up* can call it on a single figure that came out wrong, leaving the rest as they were.
+
 Nothing is written until you pass `--apply` (or press Apply in the UI), and the previous versions
 of every touched file go to `.sps-backup` inside the mod. Every applied change leaves a restore
 point there: `restore` lists them, shows what each one touched, and puts the mod back — files the

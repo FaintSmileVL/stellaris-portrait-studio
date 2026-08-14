@@ -12,7 +12,9 @@ import org.stellaris.portraitstudio.core.audit.Issue;
 import org.stellaris.portraitstudio.core.audit.SetCoverage;
 import org.stellaris.portraitstudio.core.img.Cutout;
 import org.stellaris.portraitstudio.core.img.Images;
+import org.stellaris.portraitstudio.core.img.Models;
 import org.stellaris.portraitstudio.core.img.Retouch;
+import org.stellaris.portraitstudio.core.img.Segmenter;
 import org.stellaris.portraitstudio.core.ops.Applier;
 import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
@@ -50,6 +52,8 @@ public class Api {
     private static final int CUT_LIMIT = 400;
     /** На сколько шагов назад можно отменить правку фигуры. */
     private static final int UNDO_DEPTH = 10;
+    /** Насколько уверенной должна быть нейросеть, чтобы пиксель остался фигурой. */
+    private static final int NEURAL_CUT = 40;
 
     /** Ответ сервера: статус, тип и тело. */
     public static class Response {
@@ -94,8 +98,29 @@ public class Api {
         }
     }
 
+    /** Идущая загрузка нейросети: она долгая, и страница спрашивает о ней отдельно. */
+    static class Fetch implements Progress {
+        volatile int done;
+        volatile int total;
+        volatile boolean finished;
+        volatile String error;
+
+        @Override
+        public void step(int done, int total) {
+            this.done = done;
+            this.total = total;
+        }
+
+        @Override
+        public boolean cancelled() {
+            return false;
+        }
+    }
+
     private final Session session;
     private final AtomicReference<Scan> scan = new AtomicReference<>();
+    private final AtomicReference<Fetch> download = new AtomicReference<>();
+    private final AtomicReference<Segmenter> brain = new AtomicReference<>();
     /**
      * Вырезанные фигуры последнего разбора. Файлов у них ещё нет — пользователь смотрит и решает,
      * что оставить, поэтому они ждут здесь. Старшие вытесняются: держать в памяти целую папку
@@ -166,7 +191,7 @@ public class Api {
                 return cutoutSheets(query.get("from"));
             case "cutout/sheet":
                 return cutoutSheet(query.get("path"), query.get("tolerance"), query.get("min"),
-                        query.get("holes"));
+                        query.get("holes"), query.get("engine"));
             case "cutout/piece":
                 return cutoutPiece(query.get("name"), query.get("size"));
             case "cutout/edit":
@@ -174,6 +199,10 @@ public class Api {
                         query.get("y"), query.get("w"), query.get("h"), query.get("tolerance"));
             case "cutout/undo":
                 return cutoutUndo(query.get("name"));
+            case "cutout/model":
+                return modelState();
+            case "cutout/model/download":
+                return modelDownload();
             case "plan/cutout":
                 return planCutout(query.get("to"), query.get("pieces"));
             default:
@@ -916,15 +945,18 @@ public class Api {
      * Разбирает один лист и запоминает вырезанное. Картинок на диске ещё нет: до записи в мод они
      * живут только здесь, а страница берёт их через {@code cutout/piece}.
      */
-    private Response cutoutSheet(String path, String tolerance, String min, String holes) {
+    private Response cutoutSheet(String path, String tolerance, String min, String holes,
+                                 String engine) throws IOException {
         if (path == null || path.isEmpty()) {
             return Response.error("нужен путь к листу");
         }
         Path file = Paths.get(path).toAbsolutePath().normalize();
-        SheetCutter.Sheet sheet = SheetCutter.cut(file,
+        double minPart = min == null ? Cutout.MIN_PART : Double.parseDouble(min);
+        SheetCutter.Sheet sheet = "neural".equals(engine)
+                ? SheetCutter.cutByModel(file, segmenter(), minPart)
+                : SheetCutter.cut(file,
                 tolerance == null ? SheetCutter.AUTO : Integer.parseInt(tolerance),
-                min == null ? Cutout.MIN_PART : Double.parseDouble(min),
-                !"0".equals(holes));
+                minPart, !"0".equals(holes));
 
         List<String> cut = new ArrayList<>();
         for (SheetCutter.Piece piece : sheet.pieces) {
@@ -953,6 +985,65 @@ public class Api {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         ImageIO.write(Images.thumbnail(piece.image, size), "png", buffer);
         return new Response(200, "image/png", buffer.toByteArray());
+    }
+
+    /**
+     * Состояние нейросети. Она не встроена в приложение: модель и рантайм весят вместе почти три
+     * сотни мегабайт, и нужны они не всем — тем, у кого листы разбираются заливкой, они ни к чему.
+     */
+    private Response modelState() {
+        Fetch fetch = download.get();
+        return Response.json(Json.object()
+                .field("ready", Models.ready())
+                .field("megabytes", Models.weight() >> 20)
+                .field("home", Models.home().toString())
+                .field("downloading", fetch != null && !fetch.finished)
+                .field("done", fetch == null ? 0 : fetch.done)
+                .field("total", fetch == null ? 0 : fetch.total)
+                .field("error", fetch == null ? null : fetch.error)
+                .end());
+    }
+
+    /** Загрузка идёт в стороне: качать сотни мегабайт, держа страницу в ожидании ответа, нельзя. */
+    private Response modelDownload() {
+        Fetch running = download.get();
+        if (running != null && !running.finished) {
+            return modelState();
+        }
+        Fetch fetch = new Fetch();
+        download.set(fetch);
+        Thread worker = new Thread(() -> {
+            try {
+                Models.download(fetch);
+            } catch (IOException failed) {
+                fetch.error = String.valueOf(failed.getMessage());
+            } finally {
+                fetch.finished = true;
+            }
+        }, "sps-model-download");
+        worker.setDaemon(true);
+        worker.start();
+        return modelState();
+    }
+
+    /**
+     * Нейросеть, поднятая один раз на весь запуск. Подъём стоит секунды и сотни мегабайт памяти,
+     * а зовут её то к одной фигуре, то к целой папке — держать её открытой дешевле, чем поднимать.
+     */
+    private Segmenter segmenter() throws IOException {
+        Segmenter ready = brain.get();
+        if (ready != null) {
+            return ready;
+        }
+        if (!Models.ready()) {
+            throw new IOException("нейросеть ещё не скачана");
+        }
+        synchronized (brain) {
+            if (brain.get() == null) {
+                brain.set(new Segmenter(Models.runtime(), Models.model()));
+            }
+        }
+        return brain.get();
     }
 
     /**
@@ -989,6 +1080,9 @@ public class Api {
                 after = Retouch.restore(before, Images.read(piece.sheet), piece.x, piece.y,
                         x, y, tolerance);
                 break;
+            case "neural":
+                after = settle(piece, neural(piece));
+                break;
             case "crop":
                 after = settle(piece, Retouch.crop(before, x, y, width, height));
                 break;
@@ -1007,6 +1101,29 @@ public class Api {
         }
         piece.image = after;
         return Response.json(pieceJson(piece));
+    }
+
+    /**
+     * Перерезает одну фигуру нейросетью — ту, что вышла плохо.
+     * <p>
+     * Гонять модель по всей папке ради двух неудачных листов незачем: заливка справляется быстрее и
+     * почти всегда достаточно хорошо. А вот когда персонаж стоит в вихре эффектов или на
+     * нарисованном заднике, помогает только модель — и вызвать её можно на одну эту фигуру.
+     * Смотрит она на кусок листа с запасом: обрезанное заливкой лишнее ей вернуть неоткуда.
+     */
+    private BufferedImage neural(SheetCutter.Piece piece) throws IOException {
+        BufferedImage sheet = Images.read(piece.sheet);
+        int margin = Math.max(16, Math.max(piece.image.getWidth(), piece.image.getHeight()) / 10);
+        int left = Math.max(0, piece.x - margin);
+        int top = Math.max(0, piece.y - margin);
+        int right = Math.min(sheet.getWidth(), piece.x + piece.image.getWidth() + margin);
+        int bottom = Math.min(sheet.getHeight(), piece.y + piece.image.getHeight() + margin);
+        BufferedImage around = sheet.getSubimage(left, top, right - left, bottom - top);
+
+        BufferedImage cut = segmenter().cut(around, NEURAL_CUT);
+        piece.x = left;                                  // фигуру заново взяли с этого места листа
+        piece.y = top;
+        return cut;
     }
 
     /**

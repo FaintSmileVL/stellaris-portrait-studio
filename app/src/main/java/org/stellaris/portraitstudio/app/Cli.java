@@ -14,6 +14,7 @@ import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
 import org.stellaris.portraitstudio.core.img.Cutout;
+import org.stellaris.portraitstudio.core.img.Models;
 import org.stellaris.portraitstudio.core.ops.Reorganizer;
 import org.stellaris.portraitstudio.core.ops.RoleSplitter;
 import org.stellaris.portraitstudio.core.ops.SheetCutter;
@@ -49,10 +50,43 @@ public class Cli {
             "  roles --mod DIR --slot NAME [--apply]  свои портреты правителю, учёному, адмиралу",
             "  import --mod DIR --from DIR --name NAME --slot SLOT [--apply]",
             "  restore --mod DIR [--stamp NAME] [--apply]   вернуть мод к состоянию до правки",
+            "  cutout --from DIR --to DIR [--neural] [--keep-holes] [--apply]",
+            "                                       вырезать фигуры из листов с артом",
+            "  model [--download]                   нейросеть для вырезания: где лежит и скачать",
             "",
             "  --game DIR   папка игры (по умолчанию находится сама)",
             "  --apply      записать изменения, сделав бэкап в .sps-backup",
             "  --version    версия сборки");
+
+    /** Состояние нейросети и её загрузка: качать почти три сотни мегабайт молча нельзя. */
+    private int model(boolean download) throws IOException {
+        if (!download) {
+            System.out.println("Папка: " + Models.home());
+            System.out.println(Models.ready()
+                    ? "Нейросеть готова к работе"
+                    : "Не хватает " + (Models.weight() >> 20) + " МБ. Запустите: model --download");
+            return 0;
+        }
+        System.out.println("Качаю " + (Models.weight() >> 20) + " МБ в " + Models.home());
+        long[] shown = {-1};
+        Models.download(new org.stellaris.portraitstudio.core.Progress() {
+            @Override
+            public void step(int done, int total) {
+                if (done != shown[0]) {                  // строка на мегабайт, а не на каждый блок
+                    shown[0] = done;
+                    System.out.print("\r  " + done + " / " + total + " МБ");
+                }
+            }
+
+            @Override
+            public boolean cancelled() {
+                return false;
+            }
+        });
+        System.out.println();
+        System.out.println(Models.ready() ? "Готово" : "Загрузка не завершилась");
+        return Models.ready() ? 0 : 1;
+    }
 
     public int run(String[] args) throws IOException {
         Map<String, String> options = parse(args);
@@ -67,6 +101,11 @@ public class Cli {
         }
 
         boolean writing = options.containsKey("apply");
+        // нейросеть живёт в папке данных пользователя и ни к моду, ни к игре отношения не имеет
+        if (command.equals("model")) {
+            return model(options.containsKey("download"));
+        }
+
         // вырезание работает с обычными папками картинок, мод ему не нужен
         if (command.equals("cutout")) {
             if (!options.containsKey("from") || !options.containsKey("to")) {
@@ -78,8 +117,12 @@ public class Cli {
             Path to = Paths.get(options.get("to"));
             // фигура, написанная цветом листа, сама выглядит просветом: для таких листов есть флаг
             boolean holes = !options.containsKey("keep-holes");
-            return execute(new SheetCutter(Paths.get(options.get("from")), to).plan(minPart, holes),
-                    to, writing);
+            SheetCutter cutter = new SheetCutter(Paths.get(options.get("from")), to);
+            if (options.containsKey("neural") && !Models.ready()) {
+                System.err.println("Нейросеть ещё не скачана. Запустите: model --download");
+                return 2;
+            }
+            return execute(cutter.plan(minPart, holes, options.containsKey("neural")), to, writing);
         }
 
         Path modDir = options.containsKey("mod") ? Paths.get(options.get("mod")) : null;
