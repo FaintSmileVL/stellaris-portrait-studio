@@ -4,7 +4,7 @@ plugins {
 
 allprojects {
     group = "org.stellaris.portraitstudio"
-    version = "1.2.0"
+    version = "1.2.1"
 }
 
 subprojects {

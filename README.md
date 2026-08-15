@@ -89,12 +89,27 @@ point there: `restore` lists them, shows what each one touched, and puts the mod
 tool created are removed, files it overwrote or deleted come back. The same list is behind
 *Undo a change* on the coverage screen.
 
-The interface is a local web page, and the server behind it only ever listens on the loopback
-address — from the network the port is not there at all. That is the first line; the second is for
-the browser, which any website can ask to talk to localhost. Every API call must carry the secret
-printed at startup, come from a loopback address, and name us exactly in `Host` and `Origin` —
-exactly, because a site can point a name like `127.0.0.1.example.com` at the loopback address and a
-prefix check would take it for ours.
+## Security
+
+The interface is a web page, so the app runs a web server — and a web server that reads your disk
+and rewrites your mod is worth being strict about.
+
+**Nothing on the network can reach it.** The socket is bound to `127.0.0.1`, never `0.0.0.0`. To
+another machine — on your LAN or from the internet — the port does not exist: the connection is
+refused before the app ever sees it, and a router has nothing to forward. `netstat` shows
+`TCP 127.0.0.1:PORT LISTENING`, not `0.0.0.0:PORT`.
+
+**The browser is the other way in**, and it is the one worth guarding. Any page you have open can
+send requests to `localhost`, and with a DNS record of its own it can choose the name they arrive
+under. So an API call is answered only when all of it holds: it carries the secret printed at
+startup (a fresh 128-bit value each run, never stored), it comes from a loopback address, and its
+`Host` and `Origin` name us **exactly** — host and port both. Exactly, because
+`127.0.0.1.example.com` can be pointed at the loopback address, and a prefix or substring check
+would take it for ours; up to 1.2.0 it did. The secret is compared in constant time.
+
+**Outbound**, the app talks to the network once and only if asked: downloading the segmentation
+model and its runtime when you choose that mode. No telemetry, no update checks; your pictures and
+your mod never leave the machine.
 
 ## Building
 
@@ -106,7 +121,7 @@ prefix check would take it for ours.
 
 ## Status
 
-Version 1.2, tested against Stellaris 4.4.6 on a mod of 2970 portraits. The interface speaks ten
+Version 1.2.1, tested against Stellaris 4.4.6 on a mod of 2970 portraits. The interface speaks ten
 languages and follows the system one.
 
 Since 1.0 the tool also makes the portraits, not just arranges them. 1.1 added cutting figures out
