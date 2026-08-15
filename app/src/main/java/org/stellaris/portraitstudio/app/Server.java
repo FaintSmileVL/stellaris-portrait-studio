@@ -28,10 +28,14 @@ public class Server {
     private final Api api = new Api(session);
     private final String token = UUID.randomUUID().toString().replace("-", "");
     private HttpServer server;
+    private Guard guard;
 
     /** @return адрес, который нужно открыть в браузере */
     public String start(int port) throws IOException {
+        // только петлевой адрес: на 0.0.0.0 к интерфейсу дотянулась бы вся сеть, а он умеет
+        // читать диск и переписывать мод
         server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 0);
+        guard = new Guard(token, server.getAddress().getPort());
         server.createContext("/", this::serveStatic);
         server.createContext("/api/", this::serveApi);
         server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(4));
@@ -85,24 +89,16 @@ public class Server {
         }
     }
 
-    /**
-     * Токен обязателен, Host должен быть петлевым, Origin — либо отсутствовать, либо совпадать
-     * с нашим адресом. Так посторонняя страница не сможет обратиться к API, даже зная порт.
-     */
+    /** Кого пускать, решает {@link Guard}: правила одни и те же и проверяются отдельно от сервера. */
     private boolean authorized(HttpExchange exchange) {
         String provided = exchange.getRequestHeaders().getFirst(TOKEN_HEADER);
         if (provided == null) {
             provided = Json.query(exchange.getRequestURI().getRawQuery()).get("token");
         }
-        if (!token.equals(provided)) {
-            return false;
-        }
-        String host = exchange.getRequestHeaders().getFirst("Host");
-        if (host == null || !(host.startsWith("127.0.0.1") || host.startsWith("localhost"))) {
-            return false;
-        }
-        String origin = exchange.getRequestHeaders().getFirst("Origin");
-        return origin == null || origin.contains("127.0.0.1") || origin.contains("localhost");
+        return guard.allows(provided,
+                exchange.getRequestHeaders().getFirst("Host"),
+                exchange.getRequestHeaders().getFirst("Origin"),
+                exchange.getRemoteAddress() == null ? null : exchange.getRemoteAddress().getAddress());
     }
 
     /** Статика интерфейса лежит ресурсами в jar. */

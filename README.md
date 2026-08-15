@@ -89,6 +89,13 @@ point there: `restore` lists them, shows what each one touched, and puts the mod
 tool created are removed, files it overwrote or deleted come back. The same list is behind
 *Undo a change* on the coverage screen.
 
+The interface is a local web page, and the server behind it only ever listens on the loopback
+address — from the network the port is not there at all. That is the first line; the second is for
+the browser, which any website can ask to talk to localhost. Every API call must carry the secret
+printed at startup, come from a loopback address, and name us exactly in `Host` and `Origin` —
+exactly, because a site can point a name like `127.0.0.1.example.com` at the loopback address and a
+prefix check would take it for ours.
+
 ## Building
 
 ```
