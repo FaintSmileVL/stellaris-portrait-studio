@@ -92,13 +92,15 @@ public class SheetCutter {
     public List<Sheet> cut(int tolerance, double minPart, boolean holes, boolean neural)
             throws IOException {
         List<Path> files = Images.listImages(sourceDir);
-        List<Sheet> sheets = new ArrayList<>();
         if (!neural) {
-            for (Path file : files) {
-                sheets.add(cut(file, tolerance, minPart, holes));
-            }
-            return sheets;
+            // листы независимы, а cut(Path, …) статичен и общего не трогает — раздаём по ядрам.
+            // collect сохраняет порядок обхода, и он же алфавитный: на нём держится нумерация
+            return files.parallelStream()
+                    .map(file -> cut(file, tolerance, minPart, holes))
+                    .collect(java.util.stream.Collectors.toList());
         }
+        // нейросеть — по одному: сессия модели одна, и каждый проход держит буфер 3×1024×1024
+        List<Sheet> sheets = new ArrayList<>();
         try (Segmenter segmenter = new Segmenter(Models.runtime(), Models.model())) {
             for (Path file : files) {
                 sheets.add(cutByModel(file, segmenter, minPart));

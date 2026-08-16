@@ -856,35 +856,57 @@ async function runCutout() {
         holes: $('#cutout-holes').checked ? '1' : '0',
         engine: $('#cutout-engine').value
     };
+    // Блоки под листы заводим заранее: ответы приходят вразнобой, а на странице листы должны
+    // стоять в порядке списка. Каждый ответ заполняет свой блок, а не дописывается в конец.
+    const slots = listing.sheets.map(sheet => {
+        const block = document.createElement('div');
+        block.className = 'sheet';
+        const head = document.createElement('div');
+        head.className = 'head';
+        head.textContent = sheet.name;
+        block.append(head);
+        $('#cutout-result').append(block);
+        return block;
+    });
+    // Несколько листов в полёте разом: пул сервера — 4 потока, один оставляем миниатюрам,
+    // иначе превью замрут до конца разбора. Нейросеть — по одному: сессия модели одна,
+    // параллель дала бы не скорость, а очередь и сотни лишних мегабайт на буферы.
+    const width = params.engine === 'neural' ? 1 : 3;
     let done = 0;
-    for (const sheet of listing.sheets) {
-        if (state.cutRun !== run) {
-            return;                                      // разбор запустили заново, этот больше не нужен
+    let next = 0;
+    const worker = async () => {
+        while (state.cutRun === run && next < listing.sheets.length) {
+            const at = next++;
+            try {
+                const sheet = await api('cutout/sheet',
+                    Object.assign({path: listing.sheets[at].path}, params));
+                if (state.cutRun !== run) {
+                    return;                              // разбор перезапущен, ответ уже ничей
+                }
+                renderCutSheet(sheet, slots[at]);
+            } catch (error) {
+                // лист не прочитался: гасит только себя, разбор продолжается
+            }
+            if (state.cutRun === run) {
+                $('#cutout-progress').textContent = `${++done} / ${listing.sheets.length}`;
+            }
         }
-        $('#cutout-progress').textContent = `${++done} / ${listing.sheets.length}`;
-        try {
-            renderCutSheet(await api('cutout/sheet', Object.assign({path: sheet.path}, params)));
-        } catch (error) {
-            // лист не прочитался: он уже отмечен в списке, разбор продолжается
-        }
+    };
+    await Promise.all(Array.from({length: Math.min(width, listing.sheets.length)}, worker));
+    if (state.cutRun !== run) {
+        return;
     }
     $('#cutout-progress').textContent = `${t('cutout.done')}${state.cutTotal}`;
 }
 
-function renderCutSheet(sheet) {
-    const block = document.createElement('div');
-    block.className = 'sheet';
-    const head = document.createElement('div');
-    head.className = 'head';
-    head.textContent = sheet.name;
-    block.append(head);
+function renderCutSheet(sheet, block) {
+    const head = block.querySelector('.head');
 
     if (sheet.skipped) {
         const why = document.createElement('span');
         why.className = 'note';
         why.textContent = t('cutout.skip.' + sheet.skipped);
         head.append(why);
-        $('#cutout-result').append(block);
         return;
     }
 
@@ -897,7 +919,6 @@ function renderCutSheet(sheet) {
         grid.append(cutFigure(piece));
     });
     block.append(grid);
-    $('#cutout-result').append(block);
     renderCutCount();
 }
 

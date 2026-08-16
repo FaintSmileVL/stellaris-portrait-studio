@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -63,6 +64,36 @@ class SheetCutterTest {
         assertNotNull(plan.changes().get(0).picture(), "картинка идёт из памяти, файла у неё нет");
         assertTrue(plan.notes().stream().anyMatch(note -> note.contains("фон не однотонный")),
                 "про пропущенный лист сказано в примечаниях");
+    }
+
+    /** Разбор папки параллельный, и ускорению запрещено трогать порядок: на нём нумерация. */
+    @Test
+    void параллельныйРазборДаётТотЖеПорядокЧтоПоследовательный(@TempDir Path dir) throws IOException {
+        Path sheets = Files.createDirectories(dir.resolve("art"));
+        for (int at = 0; at < 12; at++) {
+            int figures = 1 + at % 3;
+            int x = at;
+            write(sheets.resolve(String.format("sheet_%02d.png", at)), 420, 160, graphics -> {
+                for (int f = 0; f < figures; f++) {
+                    graphics.setColor(new Color(40 + x * 15, 80, 200 - f * 40));
+                    graphics.fillOval(20 + f * 140, 30, 90, 90);
+                }
+            });
+        }
+        SheetCutter cutter = new SheetCutter(sheets, dir.resolve("cut"));
+
+        List<String> sequential = new ArrayList<>();
+        for (Path file : org.stellaris.portraitstudio.core.img.Images.listImages(sheets)) {
+            SheetCutter.cut(file, SheetCutter.AUTO, 0.02, true).pieces
+                    .forEach(piece -> sequential.add(piece.name));
+        }
+        for (int repeat = 0; repeat < 3; repeat++) {
+            List<String> parallel = new ArrayList<>();
+            for (SheetCutter.Sheet sheet : cutter.cut(SheetCutter.AUTO, 0.02, true)) {
+                sheet.pieces.forEach(piece -> parallel.add(piece.name));
+            }
+            assertEquals(sequential, parallel, "повтор " + repeat);
+        }
     }
 
     private static void write(Path file, int width, int height,

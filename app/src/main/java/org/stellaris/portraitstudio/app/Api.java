@@ -962,8 +962,15 @@ public class Api {
                 minPart, !"0".equals(holes));
 
         List<String> cut = new ArrayList<>();
+        // фигуры листа кладём одной пачкой: страница разбирает несколько листов разом, и если
+        // их вставки перемешать, вытеснение старых начнёт выбрасывать куски листа, который
+        // пользователь сейчас смотрит, а не целые старые листы
+        synchronized (pieces) {
+            for (SheetCutter.Piece piece : sheet.pieces) {
+                pieces.put(piece.name, piece);
+            }
+        }
         for (SheetCutter.Piece piece : sheet.pieces) {
-            pieces.put(piece.name, piece);
             cut.add(Json.object()
                     .field("name", piece.name)
                     .field("width", piece.image.getWidth())
