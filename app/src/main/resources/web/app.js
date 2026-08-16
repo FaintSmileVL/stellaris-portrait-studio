@@ -92,11 +92,22 @@ const state = {
 const t = key => ((I18N[state.lang] || {})[key] || (I18N.en || {})[key] || key);
 const $ = sel => document.querySelector(sel);
 
+/** Длиннее этого запрос не влезает в адрес надёжно: строка запроса сервера кончается на ~32 КБ. */
+const LONG_QUERY = 8000;
+
 /** quiet — ошибку разбирает вызывающий: например, запомненная папка просто исчезла с диска. */
 async function api(path, params, quiet) {
-    const query = new URLSearchParams(params || {});
-    const response = await fetch('/api/' + path + (query.toString() ? '?' + query : ''),
-        {headers: {'X-SPS-Token': TOKEN}});
+    const query = new URLSearchParams(params || {}).toString();
+    // длинное (аккуратную обводку в тысячи точек) шлём телом POST в том же формате —
+    // сервер сливает тело с параметрами адреса, и для вызывающих разницы нет
+    const response = query.length > LONG_QUERY
+        ? await fetch('/api/' + path, {
+            method: 'POST',
+            headers: {'X-SPS-Token': TOKEN, 'Content-Type': 'application/x-www-form-urlencoded'},
+            body: query
+        })
+        : await fetch('/api/' + path + (query ? '?' + query : ''),
+            {headers: {'X-SPS-Token': TOKEN}});
     const data = await response.json();
     if (data.error) {
         if (!quiet) {
@@ -1077,20 +1088,32 @@ function startLasso(img, event) {
     pen.lineWidth = 2;
     pen.beginPath();
 
+    // След рисуем на каждое движение — линия должна быть плавной. А в запрос точка попадает,
+    // только отойдя от прошлой записанной: мышь даёт сотни событий в секунду, и медленная
+    // аккуратная обводка иначе выросла бы в тысячи точек и десятки килобайт адреса.
+    const GRAIN = 3;                                     // пикселей исходной картинки
     const points = [];
-    const add = at => {
+    const add = (at, always) => {
         const x = at.clientX - box.left;
         const y = at.clientY - box.top;
-        points.push(Math.round(x * size.width / box.width), Math.round(y * size.height / box.height));
         pen.lineTo(x, y);
         pen.stroke();
+        const px = Math.round(x * size.width / box.width);
+        const py = Math.round(y * size.height / box.height);
+        const last = points.length - 2;
+        if (!always && points.length
+                && Math.abs(px - points[last]) < GRAIN && Math.abs(py - points[last + 1]) < GRAIN) {
+            return;
+        }
+        points.push(px, py);
     };
-    add(event);
-    const move = at => add(at);
-    const up = async () => {
+    add(event, true);
+    const move = at => add(at, false);
+    const up = async at => {
         document.removeEventListener('mousemove', move);
         document.removeEventListener('mouseup', up);
         trace.remove();
+        add(at, true);                                   // последняя точка — всегда: контур замыкается ею
         if (points.length < 6) {
             return;                                      // не обводка, а случайный щелчок
         }

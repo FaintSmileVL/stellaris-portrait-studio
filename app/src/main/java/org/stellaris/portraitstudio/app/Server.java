@@ -23,6 +23,8 @@ import java.util.UUID;
  */
 public class Server {
     private static final String TOKEN_HEADER = "X-SPS-Token";
+    /** Потолок тела POST: худшая обводка — десятки килобайт, мегабайта хватает с запасом. */
+    private static final int BODY_LIMIT = 1 << 20;
 
     private final Session session = new Session();
     private final Api api = new Api(session);
@@ -78,7 +80,20 @@ public class Server {
                 return;
             }
             String path = exchange.getRequestURI().getPath().substring("/api/".length());
-            Api.Response response = api.handle(path, Json.query(exchange.getRequestURI().getRawQuery()));
+            java.util.Map<String, String> params = Json.query(exchange.getRequestURI().getRawQuery());
+            // Длинная обводка не помещается в адрес: строка запроса у httpserver обрывается
+            // около 32 КБ. Страница шлёт такое телом POST в том же формате a=b&c=d — разбор один.
+            if ("POST".equals(exchange.getRequestMethod())) {
+                byte[] body = exchange.getRequestBody().readNBytes(BODY_LIMIT + 1);
+                if (body.length > BODY_LIMIT) {
+                    send(exchange, 413, "application/json", Json.object()
+                            .field("error", "запрос больше " + (BODY_LIMIT >> 20) + " МБ")
+                            .end().getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                params.putAll(Json.query(new String(body, StandardCharsets.UTF_8)));
+            }
+            Api.Response response = api.handle(path, params);
             send(exchange, response.status, response.contentType, response.body);
         } catch (Throwable e) {
             // не Exception: любой Error, вылетевший наружу, уносит поток пула, и после четырёх
