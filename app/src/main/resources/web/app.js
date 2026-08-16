@@ -79,6 +79,8 @@ const state = {
     cutTarget: null,
     cutSize: {},
     cutVersion: {},
+    modelWarming: false,
+    modelTimer: 0,
     retouch: null,
     retouchMode: 'erase',
     shownIssues: [],
@@ -1002,21 +1004,37 @@ async function refreshModel(loud) {
     } catch (error) {
         return null;
     }
-    const state = $('#model-state');
+    const label = $('#model-state');
     const button = $('#model-download');
     // допуск и просветы — это про заливку по цвету, нейросети они ничего не говорят
     const neural = $('#cutout-engine').value === 'neural';
     $('#cutout-tolerance').disabled = neural;
     $('#cutout-holes').disabled = neural;
     if (model.ready) {
-        state.textContent = loud ? t('model.ready') : '';
         button.classList.add('hidden');
+        // Выбрали нейросеть — поднимаем её заранее, пока пользователь ещё выбирает листы:
+        // иначе первый лист платит секунды за подъём рантайма. Просьба о прогреве — одна,
+        // дальше только спрашиваем состояние; режущим по цвету модель не поднимаем вовсе.
+        if (neural && !model.warm) {
+            if (!state.modelWarming) {
+                state.modelWarming = true;
+                api('cutout/model/warm', {}, true).catch(() => {});
+            }
+            label.textContent = t('model.warming');
+            clearTimeout(state.modelTimer);              // опросчик один, сколько бы раз ни звали
+            state.modelTimer = setTimeout(() => refreshModel(true), 1500);
+        } else {
+            state.modelWarming = false;
+            label.textContent = loud && model.warm ? t('model.ready') : '';
+        }
     } else if (model.downloading) {
-        state.textContent = `${t('model.downloading')}${model.done} / ${model.total} ${t('model.mb')}`;
+        label.textContent = `${t('model.downloading')}${model.done} / ${model.total} ${t('model.mb')}`;
         button.classList.add('hidden');
-        setTimeout(() => refreshModel(true), 1500);
+        clearTimeout(state.modelTimer);
+        state.modelTimer = setTimeout(() => refreshModel(true), 1500);
     } else {
-        state.textContent = model.error || `${t('model.need')}${model.megabytes} ${t('model.mb')}`;
+        state.modelWarming = false;
+        label.textContent = model.error || `${t('model.need')}${model.megabytes} ${t('model.mb')}`;
         button.classList.toggle('hidden', $('#cutout-engine').value !== 'neural');
     }
     return model;
@@ -1627,6 +1645,9 @@ async function loadSlotList() {
 function switchTab(name) {
     document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === name));
+    if (name === 'cutout') {
+        refreshModel(false);                             // в селекторе нейросеть — прогреется заранее
+    }
 }
 
 document.querySelectorAll('nav button').forEach(button =>
@@ -1703,12 +1724,17 @@ $('#retouch-wipe').onclick = () => setRetouchMode('wipe');
 $('#retouch-neural').onclick = () => applyRetouch('neural', 0, 0);
 // а это — та же нейросеть, но поверх нынешнего состояния: сколько раз нажмут, столько и пройдёт
 $('#retouch-refine').onclick = () => applyRetouch('refine', 0, 0);
+// способ резки переживает перезапуск: у кого нейросеть, у того она и в следующий раз
+$('#cutout-engine').value = localStorage.getItem('sps-cutout-engine') || 'colour';
 // лист целиком возвращает всё, что потерялось при делении: разрезанного пополам персонажа, голову
 $('#retouch-whole').onclick = () => applyRetouch('whole', 0, 0);
 $('#retouch-split').onclick = () => splitOut('');
 $('#retouch-lasso').onclick = () => setRetouchMode('lasso');
 $('#retouch-take').onclick = () => setRetouchMode('take');
-$('#cutout-engine').onchange = () => refreshModel(true);
+$('#cutout-engine').onchange = () => {
+    localStorage.setItem('sps-cutout-engine', $('#cutout-engine').value);
+    refreshModel(true);
+};
 $('#model-download').onclick = downloadModel;
 $('#retouch-undo').onclick = undoRetouch;
 $('#cutout-to-browse').onclick = () => openPicker($('#cutout-to').value.trim() || defaultCutTarget(),

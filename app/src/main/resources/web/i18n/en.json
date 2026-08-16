@@ -82,6 +82,7 @@
     "model.mb": "MB",
     "model.need": "Needs a download of ",
     "model.ready": "The neural net is ready",
+    "model.warming": "Warming the neural net up…",
     "picker.choose": "Use this folder",
     "picker.images": "Images here",
     "picker.roots": "Drives",

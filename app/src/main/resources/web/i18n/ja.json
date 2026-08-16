@@ -82,6 +82,7 @@
     "model.mb": "MB",
     "model.need": "ダウンロードが必要: ",
     "model.ready": "ニューラルネットの準備ができました",
+    "model.warming": "ニューラルネットを準備しています…",
     "picker.choose": "このフォルダーにする",
     "picker.images": "ここの画像",
     "picker.roots": "ドライブ",

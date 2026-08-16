@@ -82,6 +82,7 @@
     "model.mb": "MB",
     "model.need": "需要下载 ",
     "model.ready": "神经网络已就绪",
+    "model.warming": "神经网络正在预热……",
     "picker.choose": "使用此文件夹",
     "picker.images": "这里的图片",
     "picker.roots": "磁盘",

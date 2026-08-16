@@ -82,6 +82,7 @@
     "model.mb": "MB",
     "model.need": "Hay que descargar ",
     "model.ready": "La red neuronal está lista",
+    "model.warming": "La red neuronal se está preparando…",
     "picker.choose": "Usar esta carpeta",
     "picker.images": "Imágenes aquí",
     "picker.roots": "Unidades",

@@ -82,6 +82,7 @@
     "model.mb": "MB",
     "model.need": "내려받아야 할 용량: ",
     "model.ready": "신경망 준비 완료",
+    "model.warming": "신경망을 예열하는 중…",
     "picker.choose": "이 폴더 사용",
     "picker.images": "여기의 이미지",
     "picker.roots": "드라이브",

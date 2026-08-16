@@ -82,6 +82,7 @@
     "model.mb": "MB",
     "model.need": "Zu laden: ",
     "model.ready": "Das neuronale Netz ist bereit",
+    "model.warming": "Das neuronale Netz wärmt sich auf …",
     "picker.choose": "Diesen Ordner nehmen",
     "picker.images": "Bilder hier",
     "picker.roots": "Laufwerke",

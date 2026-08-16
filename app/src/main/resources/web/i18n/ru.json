@@ -82,6 +82,7 @@
     "model.mb": "МБ",
     "model.need": "Нужно скачать ",
     "model.ready": "Нейросеть готова",
+    "model.warming": "Нейросеть прогревается…",
     "picker.choose": "Выбрать эту папку",
     "picker.images": "Картинок здесь",
     "picker.roots": "Диски",

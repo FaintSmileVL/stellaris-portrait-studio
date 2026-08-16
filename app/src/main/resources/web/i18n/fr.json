@@ -82,6 +82,7 @@
     "model.mb": "Mo",
     "model.need": "À télécharger : ",
     "model.ready": "Le réseau est prêt",
+    "model.warming": "Le réseau de neurones se met en route…",
     "picker.choose": "Prendre ce dossier",
     "picker.images": "Images ici",
     "picker.roots": "Disques",

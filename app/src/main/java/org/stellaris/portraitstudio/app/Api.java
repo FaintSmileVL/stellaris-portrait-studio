@@ -121,6 +121,9 @@ public class Api {
     private final AtomicReference<Scan> scan = new AtomicReference<>();
     private final AtomicReference<Fetch> download = new AtomicReference<>();
     private final AtomicReference<Segmenter> brain = new AtomicReference<>();
+    /** Идёт ли прогрев: второй запрос, пришедший следом, не должен поднимать второй поток. */
+    private final java.util.concurrent.atomic.AtomicBoolean warming =
+            new java.util.concurrent.atomic.AtomicBoolean();
     /**
      * Вырезанные фигуры последнего разбора. Файлов у них ещё нет — пользователь смотрит и решает,
      * что оставить, поэтому они ждут здесь. Старшие вытесняются: держать в памяти целую папку
@@ -206,6 +209,8 @@ public class Api {
                 return modelState();
             case "cutout/model/download":
                 return modelDownload();
+            case "cutout/model/warm":
+                return modelWarm();
             case "plan/cutout":
                 return planCutout(query.get("to"), query.get("pieces"));
             default:
@@ -1001,10 +1006,34 @@ public class Api {
      * Состояние нейросети. Она не встроена в приложение: модель и рантайм весят вместе почти три
      * сотни мегабайт, и нужны они не всем — тем, у кого листы разбираются заливкой, они ни к чему.
      */
+    /**
+     * Прогрев модели заранее, пока пользователь ещё выбирает листы. Первый настоящий лист иначе
+     * платит и за подъём рантайма, и за первый тензор — секунды, в которые «ничего не происходит».
+     * Отвечаем сразу; не скачана или уже поднята — прогревать нечего, и это не ошибка.
+     */
+    private Response modelWarm() {
+        if (Models.ready() && brain.get() == null && warming.compareAndSet(false, true)) {
+            Thread worker = new Thread(() -> {
+                try {
+                    // пустой кадр размером со вход модели: после него настоящий лист идёт без паузы
+                    segmenter().mask(new BufferedImage(1024, 1024, BufferedImage.TYPE_INT_RGB));
+                } catch (IOException | RuntimeException failed) {
+                    // не прогрелось — первый лист поднимет модель сам, как раньше
+                } finally {
+                    warming.set(false);
+                }
+            }, "sps-model-warm");
+            worker.setDaemon(true);
+            worker.start();
+        }
+        return modelState();
+    }
+
     private Response modelState() {
         Fetch fetch = download.get();
         return Response.json(Json.object()
                 .field("ready", Models.ready())
+                .field("warm", brain.get() != null && !warming.get())
                 .field("megabytes", Models.weight() >> 20)
                 .field("home", Models.home().toString())
                 .field("downloading", fetch != null && !fetch.finished)
