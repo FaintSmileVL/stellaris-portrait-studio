@@ -117,3 +117,19 @@ fun osTag(): String {
         else -> "linux"
     }
 }
+
+/**
+ * Стенд: тот же интерфейс, что у пользователя, но из текущего кода — им проверяют правку живьём.
+ * Порт не назначаем: система даёт свободный, поэтому второй стенд не спорит с первым за 8800,
+ * а адрес с одноразовым токеном приложение печатает само и само же открывает браузер.
+ * Памяти просим с запасом: нейросеть держит модель и буферы на сотни мегабайт.
+ */
+tasks.register<JavaExec>("stand") {
+    group = "application"
+    description = "Поднимает стенд с интерфейсом в браузере"
+    mainClass.set("org.stellaris.portraitstudio.app.Main")
+    classpath = sourceSets.main.get().runtimeClasspath
+    jvmArgs = listOf("-Xmx4g", "-Dfile.encoding=UTF-8")
+    args = listOf("serve")
+    standardInput = System.`in`
+}
