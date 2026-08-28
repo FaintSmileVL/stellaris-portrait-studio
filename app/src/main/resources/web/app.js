@@ -141,6 +141,9 @@ function applyLanguage() {
         renderCoverage();
         renderIssues(state.audit.issues);
     }
+    if ((state.sets || []).length) {
+        renderSetList();                                 // в подписях наборов есть переводимые слова
+    }
 }
 
 function renderSelection() {
@@ -1314,29 +1317,43 @@ async function planImport() {
     // «имя набора» в этом месте было приглашением ошибиться.
     const named = $('#import-mode-named').checked;
     const fresh = $('#import-mode-new').checked;
+    const append = $('#import-mode-add').checked;
+    const set = chosenSet();
     showPlan(await api('plan/import', {
         from: $('#import-from').value.trim(),
         name: named || fresh ? $('#import-name').value.trim() : '',
         slot: $('#import-slot').value,                   // из списка, руками уже не вписывают
-        mode: fresh ? 'new' : 'replace',
+        mode: fresh ? 'new' : append ? 'add' : 'replace',
+        // дополняем то, что нашлось в моде: свой набор целиком или уже закрытый слот
+        target: append ? (set && set.own ? set.name : $('#import-slot').value) : '',
         class: fresh ? $('#import-class').value : '',
         title: fresh ? $('#import-title').value.trim() : '',
         files: state.picked.join('|')                    // пусто — берём всю папку
     }));
 }
 
+function chosenSet() {
+    return (state.sets || []).find(entry => entry.name === $('#import-set').value);
+}
+
 /** Своё имя спрашиваем только у того, кто сам его выбрал. */
 /**
- * Три разных дела, и путать их нельзя. Замена перехватывает ванильный облик — своих слотов у
+ * Четыре разных дела, и путать их нельзя. Замена перехватывает ванильный облик — своих слотов у
  * игрока не прибавляется. Свой набор, наоборот, ваниль не трогает и добавляет расу в конструктор,
- * поэтому там спрашивают не слот, а класс вида и название, которое игрок увидит.
+ * поэтому там спрашивают не слот, а класс вида и название, которое игрок увидит. Дополнение же
+ * ничего не создаёт: оно дописывает портреты туда, куда мод уже писал, и потому спрашивает не
+ * «куда перехватить», а «что дополнить».
  */
 function renderImportMode() {
     const named = $('#import-mode-named').checked;
     const fresh = $('#import-mode-new').checked;
+    const append = $('#import-mode-add').checked;
     $('#import-name-row').classList.toggle('hidden', !named && !fresh);
     $('#import-new-row').classList.toggle('hidden', !fresh);
     $('#import-slot-row').classList.toggle('hidden', fresh);
+    const label = $('#import-slot-label');
+    label.dataset.i18n = append ? 'import.appendWhat' : 'import.slot';
+    label.textContent = t(label.dataset.i18n);
     if (fresh) {
         renderClasses();
         $('#import-slot-note').textContent = '';
@@ -1344,7 +1361,7 @@ function renderImportMode() {
         $('#import-plan').disabled = false;
         return;
     }
-    renderImportSlots();
+    renderSetList();
 }
 
 /** Классы видов берём из самой игры: их список меняется от версии к версии и от DLC. */
@@ -1683,29 +1700,47 @@ async function restore(stamp) {
 async function loadSlotList() {
     const data = await api('sets');
     state.sets = data.sets.filter(set => set.total > 0);
-    // сверху те, где свободного больше: с них и продолжают закрывать мод
-    state.sets.sort((a, b) => (b.total - b.covered) - (a.total - a.covered)
-        || a.name.localeCompare(b.name));
+    renderSetList();
+}
 
+/**
+ * Какие наборы показывать, зависит от дела. Перехватывать можно только ванильные, а дополнять —
+ * то, во что мод уже писал: закрытые им слоты ванильных наборов и свои наборы целиком.
+ */
+function renderSetList() {
+    const append = $('#import-mode-add').checked;
     const list = $('#import-set');
     const chosen = list.value;
+    const shown = (state.sets || []).filter(set => append ? set.own || set.covered > 0 : !set.own);
+    // сверху то, с чем работают дальше: свои наборы, потом наиболее закрытые — а в замене,
+    // наоборот, те, где ванили осталось больше
+    shown.sort((a, b) => (append ? (b.own ? 1 : 0) - (a.own ? 1 : 0) || b.covered - a.covered
+        : (b.total - b.covered) - (a.total - a.covered)) || a.name.localeCompare(b.name));
     list.innerHTML = '';
-    state.sets.forEach(set => {
+    shown.forEach(set => {
         const option = document.createElement('option');
         option.value = set.name;
-        option.textContent = `${set.name} · ${set.total - set.covered} ${t('import.freeOf')} ${set.total}`;
+        option.textContent = set.own
+            ? `${set.name} · ${t('import.ownSet')} · ${set.total}`
+            : append
+                ? `${set.name} · ${set.covered} ${t('import.coveredOf')} ${set.total}`
+                : `${set.name} · ${set.total - set.covered} ${t('import.freeOf')} ${set.total}`;
         list.append(option);
     });
-    if (chosen && state.sets.some(set => set.name === chosen)) {
+    if (chosen && shown.some(set => set.name === chosen)) {
         list.value = chosen;                             // выбор пережил обновление списка
     }
     renderImportSlots();
 }
 
-/** Слоты выбранного набора: в режиме замены — только свободные. */
+/**
+ * Слоты выбранного набора: в режиме замены — только свободные, в дополнении — наоборот, только
+ * закрытые модом. И там же сказано, что даст дополнение: обмануть ожидание тут проще всего.
+ */
 function renderImportSlots() {
     const set = (state.sets || []).find(entry => entry.name === $('#import-set').value);
     const named = $('#import-mode-named').checked;
+    const append = $('#import-mode-add').checked;
     const list = $('#import-slot');
     const note = $('#import-slot-note');
     const chosen = list.value;
@@ -1718,8 +1753,17 @@ function renderImportSlots() {
         $('#import-plan').disabled = !state.mod;
         return;
     }
+    if (append && set.own) {
+        // свой набор дополняется целиком: выбирать слот не из чего и незачем
+        list.disabled = true;
+        $('#import-plan').disabled = false;
+        note.textContent = t('import.appendSetNote');
+        note.classList.remove('warn');
+        return;
+    }
     // в режиме своего имени показываем все слоты: там мододел сам знает, что переписывает
-    const slots = named ? set.slots : set.slots.filter(slot => !slot.covered);
+    const slots = append ? set.slots.filter(slot => slot.covered)
+        : named ? set.slots : set.slots.filter(slot => !slot.covered);
     slots.forEach(slot => {
         const option = document.createElement('option');
         option.value = slot.name;
@@ -1732,7 +1776,8 @@ function renderImportSlots() {
     const empty = slots.length === 0;
     list.disabled = empty;
     $('#import-plan').disabled = empty;
-    note.textContent = empty ? t('import.allTaken') : '';
+    note.textContent = empty ? (append ? t('import.nothingCovered') : t('import.allTaken'))
+        : append ? t('import.appendSlotNote') : '';
     note.classList.toggle('warn', empty);
 }
 
@@ -1775,6 +1820,7 @@ $('#import-plan').onclick = planImport;
 $('#import-mode-replace').onchange = renderImportMode;
 $('#import-mode-named').onchange = renderImportMode;
 $('#import-mode-new').onchange = renderImportMode;
+$('#import-mode-add').onchange = renderImportMode;
 $('#import-set').onchange = renderImportSlots;
 renderImportMode();
 $('#plan-apply').onclick = applyPlan;

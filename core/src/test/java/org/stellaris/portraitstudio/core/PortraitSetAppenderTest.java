@@ -7,6 +7,8 @@ import org.stellaris.portraitstudio.core.ops.Applier;
 import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.PortraitSetAppender;
+import org.stellaris.portraitstudio.core.paradox.ParadoxNode;
+import org.stellaris.portraitstudio.core.paradox.ParadoxParser;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -56,10 +58,48 @@ class PortraitSetAppenderTest {
         assertTrue(text.contains("anime_01 = { texturefile"), text);
         assertTrue(text.contains("anime_02 = { texturefile = \"gfx/models/portraits/anime/anime_02.png\" }"),
                 text);
-        // прежний список остался как был, новое имя пришло отдельной строкой add
+        // прежний список остался как был, новое имя пришло отдельным add внутри того же контекста
         assertTrue(text.contains("set = { portraits = { anime_00 anime_01 } }"), text);
-        assertTrue(text.contains("add = { portraits = { anime_02 } }"), text);
+        assertEquals(List.of("anime_02"), added(text, "mam9", "species"), text);
         assertTrue(text.contains("default = anime_00"), "главный портрет слота не менялся");
+    }
+
+    /**
+     * Место вставки важнее самой строки: add, поставленный рядом с контекстом, а не внутри него,
+     * выглядит в файле почти так же, но игрой не читается. Однажды так и вышло — на живом моде,
+     * где контекст записан одной строкой.
+     */
+    @Test
+    void кладётДополнениеВнутрьКонтекстаАНеРядом() throws IOException {
+        rules("90_anime.txt", "portraits = {\n"
+                + "\tanime_00 = { texturefile = \"gfx/models/portraits/anime/anime_00.png\" }\n"
+                + "}\n"
+                + "portrait_groups = {\n\tmam9 = {\n\t\tdefault = anime_00\n"
+                + "\t\tspecies = { set = { portraits = { anime_00 } } }\n\t}\n}\n");
+        images("new.png");
+
+        String text = textOf(plan("mam9"), "90_anime.txt");
+
+        assertEquals(List.of("anime_01"), added(text, "mam9", "species"), text);
+        // на уровне самой группы add стоять не должен: там игра списков не читает
+        ParadoxNode group = ParadoxParser.parseText(text)
+                .firstByKey("portrait_groups").firstByKey("mam9");
+        assertEquals(List.of(), group.childrenByKey("add"), text);
+    }
+
+    /** Имена из add внутри контекста — так, как их прочитает игра, а не как их видно глазами. */
+    private static List<String> added(String text, String slot, String context) {
+        ParadoxNode block = ParadoxParser.parseText(text)
+                .firstByKey("portrait_groups").firstByKey(slot).firstByKey(context);
+        List<String> names = new java.util.ArrayList<>();
+        for (ParadoxNode add : block.childrenByKey("add")) {
+            for (ParadoxNode entry : add.firstByKey("portraits").children()) {
+                if (entry.key() == null && entry.scalar() != null) {
+                    names.add(entry.scalar());
+                }
+            }
+        }
+        return names;
     }
 
     /** Дополнение идёт в те контексты, где мод уже задал слот: выдумывать за него остальные нельзя. */
@@ -79,7 +119,8 @@ class PortraitSetAppenderTest {
 
         String text = textOf(plan("mam9"), "90_anime.txt");
 
-        assertEquals(2, text.split("add = \\{ portraits = \\{ anime_01 } }", -1).length - 1, text);
+        assertEquals(List.of("anime_01"), added(text, "mam9", "species"), text);
+        assertEquals(List.of("anime_01"), added(text, "mam9", "pop"), text);
         assertFalse(text.contains("leader"), "контекст, которого у мода не было, не появляется");
     }
 

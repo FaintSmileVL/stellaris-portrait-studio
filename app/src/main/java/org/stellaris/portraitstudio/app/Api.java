@@ -20,6 +20,7 @@ import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
+import org.stellaris.portraitstudio.core.ops.PortraitSetAppender;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
 import org.stellaris.portraitstudio.core.ops.RoleSplitter;
 import org.stellaris.portraitstudio.core.ops.SheetCutter;
@@ -180,7 +181,7 @@ public class Api {
             case "plan/import":
                 return planImport(query.get("from"), query.get("name"), query.get("slot"),
                         query.get("files"), query.get("mode"), query.get("class"),
-                        query.get("title"));
+                        query.get("title"), query.get("target"));
             case "apply":
                 return apply(query.get("id"));
             case "backups":
@@ -565,7 +566,12 @@ public class Api {
         return duplicatesStatus();
     }
 
-    /** Наборы вместе со слотами и тем, какие из них мод уже закрыл: по этому выбирают, куда импортировать. */
+    /**
+     * Наборы вместе со слотами и тем, какие из них мод уже закрыл: по этому выбирают, куда
+     * импортировать. Наборы самого мода идут сюда же с пометкой own — без них вкладка импорта
+     * расходилась с вкладкой покрытия: там свой набор виден и отмечен покрытым, а тут его не было
+     * и дополнить его было нечем.
+     */
     private Response sets() throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
@@ -574,23 +580,36 @@ public class Api {
         readModAndCompanions().values().forEach(mod::mergeFrom);
 
         List<String> sets = new ArrayList<>();
+        Set<String> vanilla = new java.util.LinkedHashSet<>();
         for (PortraitSet set : PortraitScanner.readPortraitSets(session.gameDir())) {
-            List<String> slots = new ArrayList<>();
-            int covered = 0;
-            for (String slot : set.slots()) {
-                boolean taken = mod.covers(slot);
-                covered += taken ? 1 : 0;
-                slots.add(Json.object().field("name", slot).field("covered", taken).end());
+            vanilla.add(set.name());
+            sets.add(setJson(set, mod, false));
+        }
+        // дополнять можно только сам мод: планы пишутся в него, чужие папки утилита не правит
+        for (PortraitSet set : PortraitScanner.readPortraitSets(session.modDir())) {
+            if (!vanilla.contains(set.name())) {
+                sets.add(setJson(set, mod, true));
             }
-            sets.add(Json.object()
-                    .field("name", set.name())
-                    .field("class", set.speciesClass())
-                    .field("total", set.slots().size())
-                    .field("covered", covered)
-                    .raw("slots", Json.array(slots))
-                    .end());
         }
         return Response.json(Json.object().raw("sets", Json.array(sets)).end());
+    }
+
+    private String setJson(PortraitSet set, PortraitData mod, boolean own) {
+        List<String> slots = new ArrayList<>();
+        int covered = 0;
+        for (String slot : set.slots()) {
+            boolean taken = mod.covers(slot);
+            covered += taken ? 1 : 0;
+            slots.add(Json.object().field("name", slot).field("covered", taken).end());
+        }
+        return Json.object()
+                .field("name", set.name())
+                .field("class", set.speciesClass())
+                .field("total", set.slots().size())
+                .field("covered", covered)
+                .field("own", own)
+                .raw("slots", Json.array(slots))
+                .end();
     }
 
     /** Все слоты набора с превью: панель слотов должна показывать и закрытые, и пустые. */
@@ -739,15 +758,23 @@ public class Api {
                 .plan(chosen, !"0".equals(renumber)));
     }
 
-    /** @param files выбранные имена файлов через '|'; пусто — берём всю папку */
+    /**
+     * @param files  выбранные имена файлов через '|'; пусто — берём всю папку
+     * @param target что дополнять в режиме add: имя набора мода или имя уже закрытого слота
+     */
     private Response planImport(String from, String name, String slot, String files,
-                                String mode, String speciesClass, String title) throws IOException {
+                                String mode, String speciesClass, String title, String target)
+            throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
         boolean fresh = "new".equals(mode);
-        if (from == null || (slot == null && !fresh)) {
+        boolean append = "add".equals(mode);
+        if (from == null || (slot == null && !fresh && !append)) {
             return Response.error("нужны from и slot");
+        }
+        if (append && (target == null || target.isBlank())) {
+            return Response.error("нужно target: набор или слот, который дополняем");
         }
         // имя необязательно при замене: без него импортер подберёт его сам от слота
         List<String> only = files == null || files.isEmpty()
@@ -755,6 +782,10 @@ public class Api {
         Path sourceDir = Paths.get(from);
         // папку назвали для импорта — значит из неё можно показывать миниатюры в предпросмотре
         session.openForImport(sourceDir.toAbsolutePath().normalize());
+        if (append) {
+            return planResponse(new PortraitSetAppender(session.gameDir(), session.modDir(),
+                    Session.FILE_PREFIX).plan(sourceDir, only, target));
+        }
         PortraitSetImporter importer =
                 new PortraitSetImporter(session.gameDir(), session.modDir(), Session.FILE_PREFIX);
         ChangeSet plan = fresh

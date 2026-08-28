@@ -37,6 +37,13 @@ public final class ParadoxEdit {
         if (close < 0) {
             return null;
         }
+        if (!text.substring(from, close).contains("\n")) {
+            // блок записан в одну строку — дописываем в неё же: строка, поставленная перед ней,
+            // ушла бы на уровень выше, и add оказался бы не в контексте, а рядом с ним
+            String inline = String.join(" ", lines);
+            String space = close > from && !Character.isWhitespace(text.charAt(close - 1)) ? " " : "";
+            return text.substring(0, close) + space + inline + " " + text.substring(close);
+        }
         String indent = indentInside(text, from, close);
         StringBuilder inserted = new StringBuilder();
         for (String line : lines) {
