@@ -1,5 +1,6 @@
 package org.stellaris.portraitstudio.core;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -29,6 +30,17 @@ public class PortraitData {
     public final Map<String, String> clothesOf = new LinkedHashMap<>();
     /** Имя портрета -> путь к картинке относительно корня мода. */
     public final Map<String, String> textures = new LinkedHashMap<>();
+    /**
+     * Имя портрета -> файл правил, где оно объявлено. Нужно дополнению: новые портреты дописываются
+     * в тот же файл, где лежат прежние, — иначе пришлось бы гадать, какой из файлов мода главный.
+     */
+    public final Map<String, Path> declaredIn = new LinkedHashMap<>();
+    /**
+     * Группа -> файл, где она объявлена. Слот резолвится по всем файлам сразу, но дописывать
+     * {@code add} надо ровно туда, где стоит {@code set}: списки применяются в порядке загрузки
+     * файлов, и запись в соседний файл зависела бы от алфавита имён.
+     */
+    public final Map<String, Path> groupFiles = new LinkedHashMap<>();
     /** Группа -> портреты, которые она показывает. */
     public final Map<String, Set<String>> groupPortraits = new LinkedHashMap<>();
     /** Группа -> её default: именно он идёт в превью на экране создания империи. */
@@ -59,6 +71,8 @@ public class PortraitData {
         outfits.addAll(other.outfits);
         clothesOf.putAll(other.clothesOf);
         textures.putAll(other.textures);
+        declaredIn.putAll(other.declaredIn);
+        groupFiles.putAll(other.groupFiles);
         other.groupPortraits.forEach((group, portraits) ->
                 groupPortraits.computeIfAbsent(group, key -> new LinkedHashSet<>()).addAll(portraits));
         groupDefaults.putAll(other.groupDefaults);

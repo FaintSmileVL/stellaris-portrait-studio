@@ -128,6 +128,25 @@ class PortraitSetImporterTest {
         assertTrue(plan.notes().get(0).contains("уже есть в игре"), plan.notes().toString());
     }
 
+    /**
+     * Имя своего набора — ловушка: создание пишет четыре файла с нуля, и прежний набор того же
+     * имени исчез бы вместе со всеми портретами. Поэтому вместо плана — отказ и адрес, куда идти.
+     */
+    @Test
+    void неСоздаётЗановоНаборКоторыйВМодеУжеЕсть() throws IOException {
+        images("a.png");
+        Files.createDirectories(mod.resolve(PortraitScanner.PORTRAIT_SETS_DIR));
+        Files.writeString(mod.resolve(PortraitScanner.PORTRAIT_SETS_DIR).resolve("zz_sps_neko.txt"),
+                "neko = {\n\tspecies_class = MAM\n\tportraits = {\n\t\t\"neko_00\"\n\t}\n}\n");
+
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .planNewSet(source, List.of(), "neko", "MAM", "Кошколюди");
+
+        assertTrue(plan.isEmpty());
+        assertTrue(plan.notes().get(0).contains("уже есть"), plan.notes().toString());
+        assertTrue(plan.notes().get(0).contains("Добавить к тому"), plan.notes().toString());
+    }
+
     private String textOf(ChangeSet plan, String suffix) {
         String wanted = suffix.replace('/', java.io.File.separatorChar);
         return plan.changes().stream()

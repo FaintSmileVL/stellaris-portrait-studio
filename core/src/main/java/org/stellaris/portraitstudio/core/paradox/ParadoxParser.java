@@ -24,7 +24,11 @@ public class ParadoxParser {
     }
 
     public static ParadoxNode parse(Path file) throws IOException {
-        String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        return parseText(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+    }
+
+    /** Разбор текста, который ещё не лёг на диск: так проверяется готовящаяся правка файла. */
+    public static ParadoxNode parseText(String text) {
         if (!text.isEmpty() && text.charAt(0) == '﻿') {   // BOM встречается в файлах игры
             text = text.substring(1);
         }

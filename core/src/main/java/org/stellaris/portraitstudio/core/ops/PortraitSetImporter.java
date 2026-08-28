@@ -125,6 +125,16 @@ public class PortraitSetImporter {
                 }
             }
         }
+        // свой набор с этим именем мод уже написал: создать его заново — значит переписать
+        // четыре файла с нуля и потерять всё, что в нём было. Такое делается дополнением.
+        for (org.stellaris.portraitstudio.core.PortraitSet set
+                : PortraitScanner.readPortraitSets(modDir)) {
+            if (set.name().equals(name)) {
+                changeSet.note("Набор " + name + " в моде уже есть — создавать его заново нельзя: "
+                        + "прежние портреты были бы стёрты. Выберите режим «Добавить к тому, что уже есть»");
+                return changeSet;
+            }
+        }
         List<Path> images = chosen(sourceDir, only, changeSet);
         if (images.isEmpty()) {
             return changeSet;

@@ -1,5 +1,6 @@
 package org.stellaris.portraitstudio.core;
 
+import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -12,11 +13,18 @@ import java.util.Set;
 public class PortraitSet {
     private final String name;
     private final String speciesClass;
+    private final Path file;
     private final Set<String> slots = new LinkedHashSet<>();
 
     public PortraitSet(String name, String speciesClass) {
+        this(name, speciesClass, null);
+    }
+
+    /** @param file файл, в котором набор объявлен: дополнять набор придётся ровно в нём */
+    public PortraitSet(String name, String speciesClass, Path file) {
         this.name = name;
         this.speciesClass = speciesClass;
+        this.file = file;
     }
 
     public String name() {
@@ -29,6 +37,11 @@ public class PortraitSet {
 
     public Set<String> slots() {
         return slots;
+    }
+
+    /** Где набор объявлен; null — если читали не из файла. */
+    public Path file() {
+        return file;
     }
 
     @Override

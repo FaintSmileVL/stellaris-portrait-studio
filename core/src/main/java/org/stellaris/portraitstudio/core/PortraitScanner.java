@@ -67,7 +67,7 @@ public class PortraitScanner {
                 if (!node.isBlock() || node.key() == null) {
                     continue;
                 }
-                PortraitSet set = new PortraitSet(node.key(), node.valueOf("species_class"));
+                PortraitSet set = new PortraitSet(node.key(), node.valueOf("species_class"), file);
                 collectSlots(node, set.slots());
                 sets.add(set);
             }
@@ -202,6 +202,7 @@ public class PortraitScanner {
                         continue;
                     }
                     data.declared.add(portrait.key());
+                    data.declaredIn.put(portrait.key(), file);
                     if (portrait.valueOf("entity") != null) {
                         data.entities.add(portrait.key());
                         data.models.add(portrait.valueOf("entity"));
@@ -228,6 +229,7 @@ public class PortraitScanner {
                         continue;
                     }
                     data.groups.add(group.key());
+                    data.groupFiles.put(group.key(), file);
                     if (group.valueOf("default") != null) {
                         data.groupDefaults.put(group.key(), group.valueOf("default"));
                     }
