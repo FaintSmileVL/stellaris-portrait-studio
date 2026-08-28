@@ -83,6 +83,124 @@ public class PortraitSetImporter {
         return changeSet;
     }
 
+    /** Языки, на которых игра ищет названия: имя набора должно быть видно в любом из них. */
+    private static final List<String> GAME_LANGUAGES = List.of("english", "braz_por", "french",
+            "german", "japanese", "korean", "polish", "russian", "simp_chinese", "spanish");
+
+    /**
+     * Заводит свой набор портретов — новую расу в конструкторе империи, а не подмену ванильной.
+     * <p>
+     * Разница с {@link #plan} принципиальная. Замена перехватывает ванильное имя через
+     * portrait_groups: слотов у игрока не прибавляется, один облик просто выглядит иначе. Здесь же
+     * пишется собственный набор, и в конструкторе появляется отдельный выбор, а ваниль остаётся
+     * нетронутой.
+     * <p>
+     * Чтобы набор был виден игроку, мало объявить портреты: его имя должно стоять в
+     * portrait_categories — так сказано в шапке ванильного файла категорий. Свою категорию заводим
+     * отдельной, а не дописываемся в ванильную: дописать блок нельзя, только переопределить целиком,
+     * и тогда два таких мода затрут друг друга. Имя категории игра берёт из локализации, поэтому
+     * строка кладётся во все языки игры — иначе на чужом языке игрок увидит сырой ключ.
+     *
+     * @param speciesClass класс вида, к которому набор относится: MAM, HUM, FUN и прочие из игры
+     * @param title        название, которое игрок увидит в конструкторе
+     */
+    public ChangeSet planNewSet(Path sourceDir, List<String> only, String setName,
+                                String speciesClass, String title) throws IOException {
+        String name = setName == null ? "" : setName.trim();
+        ChangeSet changeSet = new ChangeSet("Новый набор " + name);
+        if (name.isEmpty() || !name.matches("[a-z0-9_]+")) {
+            changeSet.note("Имя набора — латиницей, цифрами и подчёркиванием: оно станет именем файлов");
+            return changeSet;
+        }
+        if (speciesClass == null || speciesClass.isBlank()) {
+            changeSet.note("Не выбран класс вида");
+            return changeSet;
+        }
+        if (gameDir != null) {
+            for (org.stellaris.portraitstudio.core.PortraitSet set
+                    : PortraitScanner.readPortraitSets(gameDir)) {
+                if (set.name().equals(name)) {
+                    changeSet.note("Набор с таким именем уже есть в игре: " + name);
+                    return changeSet;
+                }
+            }
+        }
+        List<Path> images = chosen(sourceDir, only, changeSet);
+        if (images.isEmpty()) {
+            return changeSet;
+        }
+
+        String gfxDir = "gfx/models/portraits/" + name;
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < images.size(); i++) {
+            String portrait = String.format(Locale.ROOT, "%s_%02d", name, i);
+            names.add(portrait);
+            changeSet.add(Change.image(modDir.resolve(gfxDir).resolve(portrait + ".png"),
+                    images.get(i), Images.PORTRAIT_HEIGHT));
+        }
+
+        StringBuilder portraits = new StringBuilder();
+        portraits.append("# Портреты набора ").append(name).append(".\n");
+        portraits.append("# Сгенерировано Stellaris Portrait Studio.\n");
+        portraits.append("portraits = {\n");
+        for (String portrait : names) {
+            portraits.append("\t").append(portrait).append(" = { texturefile = \"")
+                    .append(gfxDir).append("/").append(portrait).append(".png\" }\n");
+        }
+        portraits.append("}\n");
+        changeSet.add(Change.text(modDir.resolve(PortraitScanner.PORTRAITS_DIR)
+                .resolve(filePrefix + name + ".txt"), portraits.toString()));
+
+        StringBuilder set = new StringBuilder();
+        set.append("# Набор ").append(name).append(" — своя раса, ваниль не тронута.\n");
+        set.append(name).append(" = {\n\tspecies_class = ").append(speciesClass).append("\n\n");
+        set.append("\tportraits = {\n");
+        for (String portrait : names) {
+            set.append("\t\t\"").append(portrait).append("\"\n");
+        }
+        set.append("\t}\n}\n");
+        changeSet.add(Change.text(modDir.resolve(PortraitScanner.PORTRAIT_SETS_DIR)
+                .resolve(filePrefix + name + ".txt"), set.toString()));
+
+        String key = filePrefix + name;
+        StringBuilder category = new StringBuilder();
+        category.append("# Своя категория: дописаться в ванильную нельзя, только переопределить\n");
+        category.append("# её целиком, а это поссорило бы мод с любым другим, который делает то же.\n");
+        category.append(name).append("_category = {\n\tname = ").append(key).append("\n\n");
+        category.append("\tsets = {\n\t\t").append(name).append("\n\t}\n}\n");
+        changeSet.add(Change.text(modDir.resolve(PortraitScanner.PORTRAIT_CATEGORIES_DIR)
+                .resolve(filePrefix + name + ".txt"), category.toString()));
+
+        String shown = title == null || title.isBlank() ? name : title.trim();
+        for (String language : GAME_LANGUAGES) {
+            // файлы локализации Paradox читает только с BOM — без него строка молча не подхватится
+            String text = "\uFEFFl_" + language + ":\n " + key + ":0 \"" + shown + "\"\n";
+            changeSet.add(Change.text(modDir.resolve("localisation").resolve(language)
+                    .resolve(filePrefix + name + "_l_" + language + ".yml"), text));
+        }
+
+        changeSet.note(images.size() + " картинок приведены к высоте " + Images.PORTRAIT_HEIGHT + " px");
+        changeSet.note("В конструкторе империи появится набор «" + shown + "» в классе " + speciesClass);
+        changeSet.note("Ванильные наборы не тронуты");
+        return changeSet;
+    }
+
+    /** Картинки папки с учётом отбора; пустой список объясняет причину в примечаниях. */
+    private List<Path> chosen(Path sourceDir, List<String> only, ChangeSet changeSet) throws IOException {
+        List<Path> images = Images.listImages(sourceDir);
+        if (only != null && !only.isEmpty()) {
+            images.removeIf(image -> !only.contains(image.getFileName().toString()));
+            if (images.isEmpty()) {
+                changeSet.note("Ни одного из выбранных файлов в папке нет");
+            }
+            return images;
+        }
+        if (images.isEmpty()) {
+            changeSet.note("В папке нет картинок поддерживаемых форматов");
+        }
+        return images;
+    }
+
     /**
      * Имя для файлов, когда его не назвали.
      * <p>

@@ -186,6 +186,15 @@ async function loadSetup() {
     renderMods();
     renderCompanions();
     browse('');
+
+    // Прошлый мод возвращаем сам: без него пусты и покрытие, и списки на импорте, а понять,
+    // что всё упирается в невыбранный мод, по пустому списку невозможно.
+    const remembered = localStorage.getItem('sps-mod');
+    const known = state.found.mods.concat(state.found.workshopMods || [])
+        .find(mod => mod.path === remembered);
+    if (known && !state.mod) {
+        selectMod(known);
+    }
 }
 
 /**
@@ -273,6 +282,7 @@ function selectGame(game, silent) {
 
 function selectMod(mod) {
     state.mod = mod;
+    localStorage.setItem('sps-mod', mod.path);           // вернёмся к нему при следующем запуске
     state.companions = state.companions.filter(path => path !== mod.path);
     renderSelection();
     renderCompanions();
@@ -1303,19 +1313,53 @@ async function planImport() {
     // не спрашиваем вовсе: набор тут не создаётся, а замещается ванильный слот, и придумывать
     // «имя набора» в этом месте было приглашением ошибиться.
     const named = $('#import-mode-named').checked;
+    const fresh = $('#import-mode-new').checked;
     showPlan(await api('plan/import', {
         from: $('#import-from').value.trim(),
-        name: named ? $('#import-name').value.trim() : '',
+        name: named || fresh ? $('#import-name').value.trim() : '',
         slot: $('#import-slot').value,                   // из списка, руками уже не вписывают
+        mode: fresh ? 'new' : 'replace',
+        class: fresh ? $('#import-class').value : '',
+        title: fresh ? $('#import-title').value.trim() : '',
         files: state.picked.join('|')                    // пусто — берём всю папку
     }));
 }
 
 /** Своё имя спрашиваем только у того, кто сам его выбрал. */
+/**
+ * Три разных дела, и путать их нельзя. Замена перехватывает ванильный облик — своих слотов у
+ * игрока не прибавляется. Свой набор, наоборот, ваниль не трогает и добавляет расу в конструктор,
+ * поэтому там спрашивают не слот, а класс вида и название, которое игрок увидит.
+ */
 function renderImportMode() {
     const named = $('#import-mode-named').checked;
-    $('#import-name-row').classList.toggle('hidden', !named);
+    const fresh = $('#import-mode-new').checked;
+    $('#import-name-row').classList.toggle('hidden', !named && !fresh);
+    $('#import-new-row').classList.toggle('hidden', !fresh);
+    $('#import-slot-row').classList.toggle('hidden', fresh);
+    if (fresh) {
+        renderClasses();
+        $('#import-slot-note').textContent = '';
+        $('#import-slot-note').classList.remove('warn');
+        $('#import-plan').disabled = false;
+        return;
+    }
     renderImportSlots();
+}
+
+/** Классы видов берём из самой игры: их список меняется от версии к версии и от DLC. */
+function renderClasses() {
+    const list = $('#import-class');
+    if (list.options.length) {
+        return;
+    }
+    const classes = [...new Set((state.sets || []).map(set => set.class).filter(Boolean))].sort();
+    classes.forEach(name => {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        list.append(option);
+    });
 }
 
 /** Сколько картинок показываем за раз: папка портретов бывает и на несколько сотен файлов. */
@@ -1667,7 +1711,11 @@ function renderImportSlots() {
     const chosen = list.value;
     list.innerHTML = '';
     if (!set) {
-        note.textContent = '';
+        // пустой список сам по себе ничего не объясняет: говорим, чего не хватает
+        note.textContent = state.mod ? '' : t('import.pickModFirst');
+        note.classList.toggle('warn', !state.mod);
+        list.disabled = true;
+        $('#import-plan').disabled = !state.mod;
         return;
     }
     // в режиме своего имени показываем все слоты: там мододел сам знает, что переписывает
@@ -1696,6 +1744,9 @@ function switchTab(name) {
     if (name === 'cutout') {
         refreshModel(false);                             // в селекторе нейросеть — прогреется заранее
     }
+    if (name === 'import' && state.mod && !(state.sets || []).length) {
+        loadSlotList();                                  // мод выбран, а списки ещё не наполнялись
+    }
 }
 
 document.querySelectorAll('nav button').forEach(button =>
@@ -1723,6 +1774,7 @@ $('#fix-overrides').onclick = planFix;
 $('#import-plan').onclick = planImport;
 $('#import-mode-replace').onchange = renderImportMode;
 $('#import-mode-named').onchange = renderImportMode;
+$('#import-mode-new').onchange = renderImportMode;
 $('#import-set').onchange = renderImportSlots;
 renderImportMode();
 $('#plan-apply').onclick = applyPlan;

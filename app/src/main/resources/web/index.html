@@ -172,15 +172,27 @@
                 <input type="radio" name="import-mode" id="import-mode-named" value="named">
                 <span data-i18n="import.ownName">Take it over and name the files myself</span>
             </label>
+            <label class="inline" data-tip="tip.importNew">
+                <input type="radio" name="import-mode" id="import-mode-new" value="new">
+                <span data-i18n="import.newSet">Add a set of my own</span>
+            </label>
         </div>
         <div id="import-name-row" class="hidden">
             <label data-i18n="import.name">Name for the files</label>
             <input id="import-name" placeholder="mam_neko" data-tip="tip.importName">
         </div>
-        <label data-i18n="import.slot">Vanilla slot to take over</label>
-        <div class="row">
-            <select id="import-set" data-tip="tip.importSet"></select>
-            <select id="import-slot" data-tip="tip.importSlot"></select>
+        <div id="import-new-row" class="hidden">
+            <label data-i18n="import.title">Name the player will see</label>
+            <input id="import-title" placeholder="Neko" data-tip="tip.importTitle">
+            <label data-i18n="import.class">Species class</label>
+            <select id="import-class" data-tip="tip.importClass"></select>
+        </div>
+        <div id="import-slot-row">
+            <label data-i18n="import.slot">Vanilla slot to take over</label>
+            <div class="row">
+                <select id="import-set" data-tip="tip.importSet"></select>
+                <select id="import-slot" data-tip="tip.importSlot"></select>
+            </div>
         </div>
         <div id="import-slot-note" class="hint"></div>
         <button id="import-plan" class="primary" data-i18n="action.preview" data-tip="tip.preview">Preview</button>

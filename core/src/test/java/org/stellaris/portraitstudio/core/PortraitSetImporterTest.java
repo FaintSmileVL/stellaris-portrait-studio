@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Импорт превращает папку картинок в набор, который перехватывает ванильный слот. */
@@ -75,6 +76,65 @@ class PortraitSetImporterTest {
                 onlyChange(plan, Change.Kind.WRITE_TEXT).target());
         // слот перехватывается ровно так же, как и с названным именем
         assertTrue(onlyText(plan).contains("	mam9 = {"));
+    }
+
+    /**
+     * Свой набор — не подмена ванильного облика, а новая раса в конструкторе. Проверяем всё, без
+     * чего игра её не покажет: объявление портретов, сам набор, категорию (без неё набора нет в
+     * редакторе империи) и локализацию во всех языках игры.
+     */
+    @Test
+    void заводитСвойНаборИНеТрогаетВаниль() throws IOException {
+        images("a.png", "b.png");
+
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .planNewSet(source, List.of(), "neko", "MAM", "Кошколюди");
+
+        assertEquals("neko_00.png", ofKind(plan, Change.Kind.WRITE_IMAGE).get(0)
+                .target().getFileName().toString());
+
+        String portraits = textOf(plan, "gfx/portraits/portraits/zz_sps_neko.txt");
+        assertTrue(portraits.contains("neko_00 = { texturefile = \"gfx/models/portraits/neko/neko_00.png\" }"),
+                portraits);
+        // подмены тут быть не должно: ванильные слоты остаются как были
+        assertFalse(portraits.contains("portrait_groups"), portraits);
+
+        String set = textOf(plan, "common/portrait_sets/zz_sps_neko.txt");
+        assertTrue(set.contains("neko = {"), set);
+        assertTrue(set.contains("species_class = MAM"), set);
+        assertTrue(set.contains("\"neko_00\""), set);
+
+        // без записи в категориях набор не появится в конструкторе империи
+        String category = textOf(plan, "common/portrait_categories/zz_sps_neko.txt");
+        assertTrue(category.contains("name = zz_sps_neko"), category);
+        assertTrue(category.contains("neko"), category);
+
+        String russian = textOf(plan, "localisation/russian/zz_sps_neko_l_russian.yml");
+        assertTrue(russian.startsWith("\uFEFFl_russian:"), "локализация Paradox читается только с BOM");
+        assertTrue(russian.contains("zz_sps_neko:0 \"Кошколюди\""), russian);
+        assertEquals(10, plan.changes().stream()
+                .filter(change -> change.target().toString().contains("localisation")).count(),
+                "название кладём во все языки игры, иначе на чужом языке будет сырой ключ");
+    }
+
+    @Test
+    void неЗаводитНаборСИменемВанильного() throws IOException {
+        images("a.png");
+
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .planNewSet(source, List.of(), "mammalians", "MAM", "Свои");
+
+        assertTrue(plan.isEmpty());
+        assertTrue(plan.notes().get(0).contains("уже есть в игре"), plan.notes().toString());
+    }
+
+    private String textOf(ChangeSet plan, String suffix) {
+        String wanted = suffix.replace('/', java.io.File.separatorChar);
+        return plan.changes().stream()
+                .filter(change -> change.kind() == Change.Kind.WRITE_TEXT)
+                .filter(change -> change.target().toString().endsWith(wanted))
+                .findFirst().orElseThrow(() -> new AssertionError("нет файла " + suffix))
+                .text();
     }
 
     @Test
