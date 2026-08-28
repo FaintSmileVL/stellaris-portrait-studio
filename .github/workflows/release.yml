@@ -11,9 +11,14 @@ jobs:
   build:
     strategy:
       fail-fast: false
+      # по одной ОС за раз: на теге каждая сборка сама кладёт свой зип в релиз, и параллельные
+      # задания спорили бы за его создание
+      max-parallel: 1
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
 
@@ -29,35 +34,19 @@ jobs:
       - name: Package
         run: ./gradlew releaseZip --no-daemon
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: stellaris-portrait-studio-${{ matrix.os }}
-          path: app/build/release/*.zip
-
       - name: Universal jar
         if: matrix.os == 'ubuntu-latest'
         run: ./gradlew :app:fatJar --no-daemon
 
-      - uses: actions/upload-artifact@v7
-        if: matrix.os == 'ubuntu-latest'
+      # Сборки идут в релиз напрямую, минуя хранилище артефактов: оно ограничено квотой аккаунта,
+      # и когда она кончилась, релиз не собрался при полностью зелёных тестах.
+      - name: Attach builds to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
         with:
-          name: universal-jar
-          path: app/build/libs/*-all.jar
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: artifacts
-
-      - uses: softprops/action-gh-release@v3
-        with:
-          files: artifacts/**/*
+          files: |
+            app/build/release/*.zip
+            app/build/libs/*-all.jar
           body: |
             Self-contained builds — no Java installation needed.
             The universal jar needs Java 17+ and runs anywhere: `java -jar app-*-all.jar`.
