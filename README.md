@@ -109,7 +109,7 @@ never leave the machine.
 
 ## Version
 
-1.2.1, tested against Stellaris 4.4.6 on a mod of 2970 portraits. The interface speaks ten
+1.3.0, tested against Stellaris 4.4.6 on a mod of 2970 portraits. The interface speaks ten
 languages and follows the system one.
 
 ## License
