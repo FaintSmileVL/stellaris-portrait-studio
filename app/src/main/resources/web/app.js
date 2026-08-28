@@ -1298,12 +1298,22 @@ async function planFix() {
 }
 
 async function planImport() {
+    // Имя нужно только файлам мода, игру оно не касается — поэтому в обычном режиме его
+    // не спрашиваем вовсе: набор тут не создаётся, а замещается ванильный слот, и придумывать
+    // «имя набора» в этом месте было приглашением ошибиться.
+    const named = $('#import-mode-named').checked;
     showPlan(await api('plan/import', {
         from: $('#import-from').value.trim(),
-        name: $('#import-name').value.trim(),
+        name: named ? $('#import-name').value.trim() : '',
         slot: $('#import-slot').value.trim(),
         files: state.picked.join('|')                    // пусто — берём всю папку
     }));
+}
+
+/** Своё имя спрашиваем только у того, кто сам его выбрал. */
+function renderImportMode() {
+    const named = $('#import-mode-named').checked;
+    $('#import-name-row').classList.toggle('hidden', !named);
 }
 
 /** Сколько картинок показываем за раз: папка портретов бывает и на несколько сотен файлов. */
@@ -1673,6 +1683,9 @@ $('#show-backups').onclick = showBackups;
 $('#fill-selected').onclick = () => planFill(state.openSet, state.pickedSlots);
 $('#fix-overrides').onclick = planFix;
 $('#import-plan').onclick = planImport;
+$('#import-mode-replace').onchange = renderImportMode;
+$('#import-mode-named').onchange = renderImportMode;
+renderImportMode();
 $('#plan-apply').onclick = applyPlan;
 
 $('#show-workshop').checked = state.showWorkshop;

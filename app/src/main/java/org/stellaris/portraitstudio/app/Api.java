@@ -743,9 +743,10 @@ public class Api {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
-        if (from == null || name == null || slot == null) {
-            return Response.error("нужны from, name и slot");
+        if (from == null || slot == null) {
+            return Response.error("нужны from и slot");
         }
+        // имя необязательно: без него импортер подберёт его сам от слота
         List<String> only = files == null || files.isEmpty()
                 ? List.of() : Arrays.asList(files.split("\\|"));
         Path sourceDir = Paths.get(from);

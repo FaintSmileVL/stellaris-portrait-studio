@@ -32,10 +32,12 @@ public class PortraitSetImporter {
     /**
      * @param sourceDir папка с картинками
      * @param only      имена файлов, которые брать; пустой список — вся папка
-     * @param setName   имя набора: станет и папкой, и префиксом имён портретов
+     * @param setName   имя для файлов мода: станет и папкой, и префиксом имён портретов.
+     *                  Пусто — подберём сами от слота, см. {@link #nameFor(String)}
      * @param slot      ванильный слот, который набор перехватывает
      */
     public ChangeSet plan(Path sourceDir, List<String> only, String setName, String slot) throws IOException {
+        setName = setName == null || setName.isBlank() ? nameFor(slot) : setName.trim();
         ChangeSet changeSet = new ChangeSet("Импорт набора " + setName);
         List<Path> images = Images.listImages(sourceDir);
         if (only != null && !only.isEmpty()) {
@@ -79,5 +81,20 @@ public class PortraitSetImporter {
         changeSet.note(images.size() + " картинок приведены к высоте " + Images.PORTRAIT_HEIGHT + " px");
         changeSet.note("Слот " + slot + " будет показывать этот набор");
         return changeSet;
+    }
+
+    /**
+     * Имя для файлов, когда его не назвали.
+     * <p>
+     * На игру оно не влияет: это папка картинок и префикс имён портретов, а слот перехватывается
+     * записью в portrait_groups. Поэтому подобрать его можно самим — и лучше самим, чем звать
+     * мододела придумывать «имя набора» там, где набор не создаётся, а замещается ванильный слот.
+     * <p>
+     * Берём имя самого слота: тогда и папка, и портреты, и файл правил прямо называют то, что
+     * заменяют. Столкнуться с ванильным именем не выйдет — проверено по игре: ни для одного из
+     * 341 слота нет портрета вида {@code слот_NN} среди 586 ванильных имён.
+     */
+    public static String nameFor(String slot) {
+        return slot;
     }
 }

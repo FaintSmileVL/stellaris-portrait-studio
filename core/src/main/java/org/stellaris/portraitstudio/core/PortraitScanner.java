@@ -37,9 +37,20 @@ public class PortraitScanner {
     private static final Pattern PORTRAIT_CALL =
             Pattern.compile("portrait\\s*=\\s*\"?([A-Za-z0-9_]+)\"?");
 
-    /** Ключи блоков, внутри которых перечислены имена портретов набора. */
+    /**
+     * Ключи блоков, внутри которых перечислены имена портретов набора.
+     * <p>
+     * {@code uplifted_portraits} сюда не входит намеренно. Это не слоты набора, а портреты, которые
+     * вид получит ПОСЛЕ возвышения, и берутся они из основного набора: у {@code pre_fungoids} там
+     * стоят {@code fun9} и {@code fun13}, принадлежащие {@code fungoids}. Проверено по игре: во всех
+     * одиннадцати пре-космических наборах эти списки не пересекаются с собственными портретами, то
+     * есть считать их слотами — значит удвоить набор чужими именами и позвать мододела закрыть их
+     * дважды, затерев основной набор. А вот {@code non_randomized_portraits} и
+     * {@code non_pre_ftl_portraits} остаются: это ограничения на уже перечисленные имена, и в ваниле
+     * они целиком лежат внутри {@code portraits}.
+     */
     private static final Set<String> SLOT_LIST_KEYS = new LinkedHashSet<>(Arrays.asList(
-            "portraits", "non_randomized_portraits", "uplifted_portraits", "non_pre_ftl_portraits"));
+            "portraits", "non_randomized_portraits", "non_pre_ftl_portraits"));
 
     /**
      * Наборы портретов из {@code common/portrait_sets}. У большинства модов своих наборов нет —

@@ -26,12 +26,19 @@ class AuditorTest {
     void countsSlotsOfSetIgnoringDlcConditions() throws IOException {
         List<SetCoverage> coverage = report().coverage();
 
-        assertEquals(1, coverage.size());
-        SetCoverage mammalians = coverage.get(0);
+        assertEquals(2, coverage.size());
+        SetCoverage mammalians = coverage.stream()
+                .filter(entry -> entry.set().equals("mammalians")).findFirst().orElseThrow();
         assertEquals("MAM", mammalians.speciesClass());
         // mam1, mam4, mam9 — но не "Leviathans Story Pack" из условия conditional_portraits
         assertEquals(3, mammalians.total());
         assertEquals(3, mammalians.covered());
+
+        // у пре-космического набора свои два слота; mam1 и mam4 из uplifted_portraits
+        // принадлежат основному набору и второй раз здесь не считаются
+        SetCoverage pre = coverage.stream()
+                .filter(entry -> entry.set().equals("pre_mammalians")).findFirst().orElseThrow();
+        assertEquals(2, pre.total());
     }
 
     @Test

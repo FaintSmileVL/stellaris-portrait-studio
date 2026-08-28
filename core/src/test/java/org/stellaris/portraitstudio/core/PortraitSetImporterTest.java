@@ -56,6 +56,27 @@ class PortraitSetImporterTest {
         assertEquals(mod.resolve(PortraitScanner.PORTRAITS_DIR).resolve("zz_sps_neko.txt"), target);
     }
 
+    /**
+     * Имя нужно только файлам мода, и когда его не назвали, оно берётся от слота. Спрашивать
+     * «имя набора» там, где набор не создаётся, а замещается ванильный слот, — приглашение
+     * ошибиться: пользователь ищет в этом поле смысл, которого у него нет.
+     */
+    @Test
+    void безИмениБерётЕгоОтСлота() throws IOException {
+        images("a.png", "b.png");
+
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .plan(source, List.of(), "", "mam9");
+
+        List<Change> images = ofKind(plan, Change.Kind.WRITE_IMAGE);
+        assertEquals("mam9_00.png", images.get(0).target().getFileName().toString());
+        assertEquals(mod.resolve("gfx/models/portraits/mam9/mam9_00.png"), images.get(0).target());
+        assertEquals(mod.resolve(PortraitScanner.PORTRAITS_DIR).resolve("zz_sps_mam9.txt"),
+                onlyChange(plan, Change.Kind.WRITE_TEXT).target());
+        // слот перехватывается ровно так же, как и с названным именем
+        assertTrue(onlyText(plan).contains("	mam9 = {"));
+    }
+
     @Test
     void takesOnlyReadableImages() throws IOException {
         images("a.png");
