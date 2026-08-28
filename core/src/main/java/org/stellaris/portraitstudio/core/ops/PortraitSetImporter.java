@@ -36,7 +36,17 @@ public class PortraitSetImporter {
      *                  Пусто — подберём сами от слота, см. {@link #nameFor(String)}
      * @param slot      ванильный слот, который набор перехватывает
      */
-    public ChangeSet plan(Path sourceDir, List<String> only, String setName, String slot) throws IOException {
+    public ChangeSet plan(Path sourceDir, List<String> only, String setName, String slot)
+            throws IOException {
+        return plan(sourceDir, only, setName, slot, null);
+    }
+
+    /**
+     * @param main имя файла картинки, помеченной главной: её портрет станет {@code default} слота.
+     *             Пусто — как и раньше, первый файл папки
+     */
+    public ChangeSet plan(Path sourceDir, List<String> only, String setName, String slot, String main)
+            throws IOException {
         setName = setName == null || setName.isBlank() ? nameFor(slot) : setName.trim();
         ChangeSet changeSet = new ChangeSet("Импорт набора " + setName);
         List<Path> images = Images.listImages(sourceDir);
@@ -73,7 +83,7 @@ public class PortraitSetImporter {
         text.append("portrait_groups = {\n");
         int vanillaCount = gameDir == null ? 1
                 : SlotDistributor.vanillaCount(PortraitScanner.readPortraits(gameDir), slot);
-        GroupWriter.group(text, slot, names, vanillaCount);
+        GroupWriter.group(text, slot, names, vanillaCount, "", mainOf(images, names, main, changeSet));
         text.append("}\n");
 
         changeSet.add(Change.text(modDir.resolve(PortraitScanner.PORTRAITS_DIR)
@@ -106,6 +116,15 @@ public class PortraitSetImporter {
      */
     public ChangeSet planNewSet(Path sourceDir, List<String> only, String setName,
                                 String speciesClass, String title) throws IOException {
+        return planNewSet(sourceDir, only, setName, speciesClass, title, null);
+    }
+
+    /**
+     * @param main имя файла картинки, помеченной главной: её имя встанет первым в списке набора,
+     *             а игра показывает список именно в этом порядке
+     */
+    public ChangeSet planNewSet(Path sourceDir, List<String> only, String setName,
+                                String speciesClass, String title, String main) throws IOException {
         String name = setName == null ? "" : setName.trim();
         ChangeSet changeSet = new ChangeSet("Новый набор " + name);
         if (name.isEmpty() || !name.matches("[a-z0-9_]+")) {
@@ -165,7 +184,9 @@ public class PortraitSetImporter {
         set.append("# Набор ").append(name).append(" — своя раса, ваниль не тронута.\n");
         set.append(name).append(" = {\n\tspecies_class = ").append(speciesClass).append("\n\n");
         set.append("\tportraits = {\n");
-        for (String portrait : names) {
+        // порядок имён — это порядок в интерфейсе игры, поэтому помеченный главным идёт первым;
+        // нумерация картинок при этом не меняется, она задана порядком файлов в папке
+        for (String portrait : listed(names, mainOf(images, names, main, changeSet))) {
             set.append("\t\t\"").append(portrait).append("\"\n");
         }
         set.append("\t}\n}\n");
@@ -193,6 +214,45 @@ public class PortraitSetImporter {
         changeSet.note("В конструкторе империи появится набор «" + shown + "» в классе " + speciesClass);
         changeSet.note("Ванильные наборы не тронуты");
         return changeSet;
+    }
+
+    /** Порядок имён в наборе: главный впереди, остальные — в прежнем взаимном порядке. */
+    private static List<String> listed(List<String> names, String main) {
+        if (main == null) {
+            return names;
+        }
+        List<String> ordered = new ArrayList<>();
+        ordered.add(main);
+        for (String name : names) {
+            if (!name.equals(main)) {
+                ordered.add(name);
+            }
+        }
+        return ordered;
+    }
+
+    /**
+     * Имя портрета, помеченного главным, — по имени файла, который отметил пользователь.
+     * <p>
+     * Обложки набора в Stellaris нет: главным портрет делают два рычага — {@code default} у слота
+     * и место в списке набора. Оба до сих пор заполнялись первой картинкой папки, и никто об этом
+     * не спрашивал. Файл, не попавший в отбор, главным стать не может — про это говорим прямо,
+     * а не подставляем молча другой.
+     */
+    private static String mainOf(List<Path> images, List<String> names, String main,
+                                 ChangeSet changeSet) {
+        if (main == null || main.isBlank()) {
+            return null;
+        }
+        for (int i = 0; i < images.size(); i++) {
+            if (images.get(i).getFileName().toString().equals(main)) {
+                changeSet.note("Главным будет " + names.get(i) + " (" + main + ")");
+                return names.get(i);
+            }
+        }
+        changeSet.note("Помеченный главным файл " + main
+                + " не входит в выбранные — главным остаётся первый");
+        return null;
     }
 
     /** Картинки папки с учётом отбора; пустой список объясняет причину в примечаниях. */

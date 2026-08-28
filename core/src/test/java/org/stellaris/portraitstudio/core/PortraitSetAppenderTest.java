@@ -249,8 +249,71 @@ class PortraitSetAppenderTest {
                 ofKind(plan, Change.Kind.WRITE_IMAGE).get(0).target().getFileName().toString());
     }
 
+    /** Главный портрет слота — это его default; дополнение умеет назначить им и добавляемый. */
+    @Test
+    void пометкаМеняетГлавногоУСлота() throws IOException {
+        rules("90_anime.txt", "portraits = {\n"
+                + "\tanime_00 = { texturefile = \"gfx/models/portraits/anime/anime_00.png\" }\n"
+                + "}\n"
+                + "portrait_groups = {\n\tmam9 = {\n\t\tdefault = anime_00\n"
+                + "\t\tspecies = { set = { portraits = { anime_00 } } }\n\t}\n}\n");
+        images("new.png");
+
+        String text = textOf(plan("mam9", "new.png"), "90_anime.txt");
+
+        assertTrue(text.contains("default = anime_01"), text);
+        assertFalse(text.contains("default = anime_00"), text);
+    }
+
+    /** Пометить главным можно и то, что уже лежит: новые картинки для этого не нужны. */
+    @Test
+    void главнымМожетСтатьУжеЛежащийПортрет() throws IOException {
+        rules("90_anime.txt", "portraits = {\n"
+                + "\tanime_00 = { texturefile = \"gfx/models/portraits/anime/anime_00.png\" }\n"
+                + "\tanime_01 = { texturefile = \"gfx/models/portraits/anime/anime_01.png\" }\n"
+                + "}\n"
+                + "portrait_groups = {\n\tmam9 = {\n\t\tdefault = anime_00\n"
+                + "\t\tspecies = { set = { portraits = { anime_00 anime_01 } } }\n\t}\n}\n");
+        images("new.png");
+
+        String text = textOf(plan("mam9", "anime_01"), "90_anime.txt");
+
+        assertTrue(text.contains("default = anime_01"), text);
+    }
+
+    @Test
+    void вСвоёмНабореПомеченныйВстаётПервым() throws IOException {
+        rules("zz_sps_neko.txt", "portraits = {\n"
+                + "\tneko_00 = { texturefile = \"gfx/models/portraits/neko/neko_00.png\" }\n}\n");
+        write("common/portrait_sets/zz_sps_neko.txt",
+                "neko = {\n\tspecies_class = MAM\n\tportraits = {\n\t\t\"neko_00\"\n\t}\n}\n");
+        images("new.png");
+
+        String set = textOf(plan("neko", "new.png"), "common/portrait_sets/zz_sps_neko.txt");
+
+        assertTrue(set.indexOf("\"neko_01\"") < set.indexOf("\"neko_00\""), set);
+    }
+
+    @Test
+    void безПометкиГлавныйНеМеняется() throws IOException {
+        rules("90_anime.txt", "portraits = {\n"
+                + "\tanime_00 = { texturefile = \"gfx/models/portraits/anime/anime_00.png\" }\n"
+                + "}\n"
+                + "portrait_groups = {\n\tmam9 = {\n\t\tdefault = anime_00\n"
+                + "\t\tspecies = { set = { portraits = { anime_00 } } }\n\t}\n}\n");
+        images("new.png");
+
+        assertEquals(textOf(plan("mam9"), "90_anime.txt"),
+                textOf(plan("mam9", ""), "90_anime.txt"));
+    }
+
     private ChangeSet plan(String target) throws IOException {
         return new PortraitSetAppender(Fixtures.game(), mod, "zz_sps_").plan(source, List.of(), target);
+    }
+
+    private ChangeSet plan(String target, String main) throws IOException {
+        return new PortraitSetAppender(Fixtures.game(), mod, "zz_sps_")
+                .plan(source, List.of(), target, main);
     }
 
     private void rules(String name, String text) throws IOException {

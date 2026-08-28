@@ -57,6 +57,15 @@ public class PortraitSetAppender {
      * @param only   имена файлов, которые брать; пустой список — вся папка
      */
     public ChangeSet plan(Path sourceDir, List<String> only, String target) throws IOException {
+        return plan(sourceDir, only, target, null);
+    }
+
+    /**
+     * @param main что помечено главным: имя файла из папки или имя уже лежащего портрета. У слота
+     *             это меняет {@code default}, у своего набора — ставит имя первым в списке
+     */
+    public ChangeSet plan(Path sourceDir, List<String> only, String target, String main)
+            throws IOException {
         String name = target == null ? "" : target.trim();
         ChangeSet changeSet = new ChangeSet("Дополнение " + name);
         if (name.isEmpty()) {
@@ -65,10 +74,32 @@ public class PortraitSetAppender {
         PortraitData mod = PortraitScanner.readPortraits(modDir);
         for (PortraitSet set : PortraitScanner.readPortraitSets(modDir)) {
             if (set.name().equals(name)) {
-                return planSet(sourceDir, only, set, mod, changeSet);
+                return planSet(sourceDir, only, set, mod, changeSet, main);
             }
         }
-        return planSlot(sourceDir, only, name, mod, changeSet);
+        return planSlot(sourceDir, only, name, mod, changeSet, main);
+    }
+
+    /**
+     * Имя портрета, помеченного главным: либо новый — по имени файла, либо уже лежащий в моде.
+     * Не нашлось — говорим прямо, а не подставляем молча другой.
+     */
+    private static String mainOf(List<Path> images, List<String> names, List<String> existing,
+                                 String main, ChangeSet changeSet) {
+        if (main == null || main.isBlank()) {
+            return null;
+        }
+        for (int i = 0; i < images.size(); i++) {
+            if (images.get(i).getFileName().toString().equals(main)) {
+                return names.get(i);
+            }
+        }
+        if (existing.contains(main)) {
+            return main;                                    // отметили тот, что уже лежит в моде
+        }
+        changeSet.note("Помеченный главным " + main + " не найден среди добавляемых и лежащих — "
+                + "главный остаётся прежним");
+        return null;
     }
 
     /**
@@ -77,7 +108,7 @@ public class PortraitSetAppender {
      * порядке загрузки файлов, поэтому запись в соседний файл зависела бы от алфавита имён.
      */
     private ChangeSet planSlot(Path sourceDir, List<String> only, String slot, PortraitData mod,
-                               ChangeSet changeSet) throws IOException {
+                               ChangeSet changeSet, String main) throws IOException {
         if (!mod.covers(slot)) {
             return changeSet.note("Слот " + slot
                     + " мод ещё не закрывал — его надо импортировать, а не дополнять");
@@ -101,6 +132,7 @@ public class PortraitSetAppender {
         Path groupFile = mod.groupFiles.get(slot);
         List<String> all = new ArrayList<>(existing);
         all.addAll(names);
+        String chief = mainOf(images, names, existing, main, changeSet);
         if (groupFile == null) {
             // слот закрыт подменой texturefile, группы у него нет — пишем её своим файлом
             StringBuilder text = new StringBuilder();
@@ -108,7 +140,7 @@ public class PortraitSetAppender {
             text.append("# Сгенерировано Stellaris Portrait Studio.\n");
             declarations(text, names, naming.gfxDir);
             text.append("portrait_groups = {\n");
-            GroupWriter.group(text, slot, all, vanillaCount(slot));
+            GroupWriter.group(text, slot, all, vanillaCount(slot), "", chief);
             text.append("}\n");
             edits.add(Change.text(modDir.resolve(PortraitScanner.PORTRAITS_DIR)
                     .resolve(filePrefix + naming.base + ".txt"), text.toString()));
@@ -117,6 +149,17 @@ public class PortraitSetAppender {
             if (grouped == null) {
                 return changeSet.note("В файле " + groupFile.getFileName() + " не нашлась группа "
                         + slot + " — дополнить нечего");
+            }
+            if (chief != null) {
+                // главный портрет слота — это его default, других рычагов у слота нет
+                String withMain = ParadoxEdit.replaceValue(grouped,
+                        List.of("portrait_groups", slot), "default", chief);
+                if (withMain != null) {
+                    grouped = withMain;
+                    changeSet.note("Главным у слота " + slot + " станет " + chief);
+                } else {
+                    changeSet.note("У группы " + slot + " нет строки default — главного не меняем");
+                }
             }
             edits.addAll(declare(grouped, groupFile, names, naming.gfxDir));
         }
@@ -133,7 +176,7 @@ public class PortraitSetAppender {
 
     /** Дополнение своего набора мода: новые имена дописываются в его {@code portraits}. */
     private ChangeSet planSet(Path sourceDir, List<String> only, PortraitSet set, PortraitData mod,
-                              ChangeSet changeSet) throws IOException {
+                              ChangeSet changeSet, String main) throws IOException {
         if (set.file() == null) {
             return changeSet.note("Не нашёлся файл набора " + set.name());
         }
@@ -149,12 +192,26 @@ public class PortraitSetAppender {
                     + " в моде уже занято: дополнение остановлено, чтобы не затереть прежний портрет");
         }
 
+        String chief = mainOf(images, names, existing, main, changeSet);
         List<String> quoted = new ArrayList<>();
         for (String name : names) {
-            quoted.add("\"" + name + "\"");
+            if (!name.equals(chief)) {
+                quoted.add("\"" + name + "\"");
+            }
         }
-        String setText = ParadoxEdit.appendToBlock(read(set.file()),
-                List.of(set.name(), "portraits"), quoted);
+        String setText = read(set.file());
+        if (!quoted.isEmpty()) {
+            setText = ParadoxEdit.appendToBlock(setText, List.of(set.name(), "portraits"), quoted);
+        }
+        if (setText != null && chief != null && names.contains(chief)) {
+            // порядок имён в наборе игра прямо называет порядком в интерфейсе: главный идёт первым
+            setText = ParadoxEdit.prependToBlock(setText, List.of(set.name(), "portraits"),
+                    List.of("\"" + chief + "\""));
+            changeSet.note("Главным в наборе станет " + chief + ": он встанет первым в списке");
+        } else if (chief != null) {
+            changeSet.note("Портрет " + chief + " уже в наборе; его место в списке не меняем — "
+                    + "перестановка чужих строк здесь не делается");
+        }
         if (setText == null) {
             return changeSet.note("У набора " + set.name() + " в файле " + set.file().getFileName()
                     + " не нашёлся список portraits");

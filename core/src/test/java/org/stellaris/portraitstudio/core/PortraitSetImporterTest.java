@@ -147,6 +147,75 @@ class PortraitSetImporterTest {
         assertTrue(plan.notes().get(0).contains("Добавить к тому"), plan.notes().toString());
     }
 
+    /**
+     * Обложки набора в игре нет, но главным портрет делают два рычага, и оба до сих пор заполняла
+     * первая картинка папки. Теперь их задаёт пометка — а нумерация файлов при этом не меняется:
+     * она идёт от порядка файлов и на неё завязаны имена в файлах правил.
+     */
+    @Test
+    void помеченныйГлавнымСтановитсяDefaultСлота() throws IOException {
+        images("a.png", "b.png", "c.png");
+
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .plan(source, List.of(), "neko", "mam9", "c.png");
+
+        String text = onlyText(plan);
+        assertTrue(text.contains("default = neko_02"), text);
+        // нумерация осталась по порядку файлов: c.png как была третьей, так и осталась
+        assertEquals("neko_02.png", ofKind(plan, Change.Kind.WRITE_IMAGE).get(2)
+                .target().getFileName().toString());
+        assertTrue(text.contains("set = { portraits = { neko_00 } }"), text);
+    }
+
+    @Test
+    void помеченныйГлавнымСтоитПервымВСвоёмНаборе() throws IOException {
+        images("a.png", "b.png", "c.png");
+
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .planNewSet(source, List.of(), "neko", "MAM", "Кошколюди", "b.png");
+
+        String set = textOf(plan, "common/portrait_sets/zz_sps_neko.txt");
+        assertEquals(List.of("neko_01", "neko_00", "neko_02"), quotedNames(set), set);
+        String portraits = textOf(plan, "gfx/portraits/portraits/zz_sps_neko.txt");
+        // объявления и файлы не переставляются: имя портрета жёстко связано с номером картинки
+        assertTrue(portraits.indexOf("neko_00 = {") < portraits.indexOf("neko_01 = {"), portraits);
+    }
+
+    @Test
+    void безПометкиПланТотЖеЧтоИРаньше() throws IOException {
+        images("a.png", "b.png");
+
+        String withoutMark = onlyText(new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .plan(source, List.of(), "neko", "mam9"));
+        String withEmptyMark = onlyText(new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .plan(source, List.of(), "neko", "mam9", ""));
+
+        assertEquals(withoutMark, withEmptyMark);
+        assertTrue(withoutMark.contains("default = neko_00"), withoutMark);
+    }
+
+    @Test
+    void говоритКогдаПомеченныйФайлНеВзят() throws IOException {
+        images("a.png", "b.png");
+
+        ChangeSet plan = new PortraitSetImporter(Fixtures.game(), mod, "zz_sps_")
+                .plan(source, List.of("a.png"), "neko", "mam9", "b.png");
+
+        assertTrue(onlyText(plan).contains("default = neko_00"));
+        assertTrue(plan.notes().stream().anyMatch(note -> note.contains("не входит в выбранные")),
+                plan.notes().toString());
+    }
+
+    private static List<String> quotedNames(String text) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"([a-z0-9_]+)\"")
+                .matcher(text);
+        List<String> names = new java.util.ArrayList<>();
+        while (matcher.find()) {
+            names.add(matcher.group(1));
+        }
+        return names;
+    }
+
     private String textOf(ChangeSet plan, String suffix) {
         String wanted = suffix.replace('/', java.io.File.separatorChar);
         return plan.changes().stream()

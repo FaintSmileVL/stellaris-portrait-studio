@@ -29,9 +29,21 @@ public final class GroupWriter {
     /** @param comment примечание после открывающей скобки — обычно папка, из которой взяты портреты */
     public static void group(StringBuilder text, String slot, List<String> portraits,
                              int vanillaCount, String comment) {
+        group(text, slot, portraits, vanillaCount, comment, null);
+    }
+
+    /**
+     * @param main портрет, который слот показывает по умолчанию; null — первый из списка.
+     *             Обложки набора в игре нет, и это один из двух рычагов, которые её заменяют:
+     *             именно default открывается в конструкторе империи.
+     */
+    public static void group(StringBuilder text, String slot, List<String> portraits,
+                             int vanillaCount, String comment, String main) {
         text.append("\t").append(slot).append(" = {").append(comment.isEmpty() ? "" : "\t\t# " + comment)
                 .append("\n");
-        text.append("\t\tdefault = ").append(portraits.get(0)).append("\n");
+        text.append("\t\tdefault = ")
+                .append(main != null && portraits.contains(main) ? main : portraits.get(0))
+                .append("\n");
         for (String context : CONTEXTS) {
             text.append("\t\t").append(context).append(" = {").append("\n");
             for (String line : lines(portraits, vanillaCount)) {

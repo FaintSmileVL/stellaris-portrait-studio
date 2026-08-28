@@ -70,6 +70,8 @@ const state = {
     pickedSlots: [],
     picked: [],
     lastPicked: -1,
+    main: '',                                            // имя файла, помеченного главным
+
     importOffset: 0,
     importTotal: 0,
     pickedDupes: [],
@@ -144,6 +146,7 @@ function applyLanguage() {
     if ((state.sets || []).length) {
         renderSetList();                                 // в подписях наборов есть переводимые слова
     }
+    renderMain();
 }
 
 function renderSelection() {
@@ -1328,6 +1331,7 @@ async function planImport() {
         target: append ? (set && set.own ? set.name : $('#import-slot').value) : '',
         class: fresh ? $('#import-class').value : '',
         title: fresh ? $('#import-title').value.trim() : '',
+        main: state.main,                                // пусто — главным остаётся первый, как и было
         files: state.picked.join('|')                    // пусто — берём всю папку
     }));
 }
@@ -1390,6 +1394,7 @@ async function showImportPreview(path, keepPicked) {
     count.textContent = '';
     if (!keepPicked) {
         state.picked = [];
+        state.main = '';                                 // папка сменилась — прежний главный не про неё
         state.importOffset = 0;
     }
     state.lastPicked = -1;
@@ -1426,10 +1431,22 @@ async function showImportPreview(path, keepPicked) {
         img.src = `/api/thumb?token=${TOKEN}&size=160&path=${encodeURIComponent(image.path)}`;
         const caption = document.createElement('figcaption');
         caption.textContent = image.name;
-        figure.append(img, caption, sizeCaption(image.size));
+        // пометка главного: не выбор картинки, а отдельное решение, поэтому у неё своя кнопка
+        const mark = document.createElement('button');
+        mark.className = 'main-mark small';
+        mark.textContent = '★';
+        mark.dataset.tip = 'tip.mainPortrait';           // подсказка переживёт смену языка
+        mark.title = t('tip.mainPortrait');
+        mark.onclick = event => {
+            event.stopPropagation();                     // щелчок по звезде не меняет выбор картинок
+            state.main = state.main === image.name ? '' : image.name;
+            renderMain();
+        };
+        figure.append(img, caption, sizeCaption(image.size), mark);
         figure.onclick = event => clickPicture(index, event);
         grid.append(figure);
     });
+    renderMain();
     renderPickedCount();
 }
 
@@ -1479,6 +1496,17 @@ function renderPicked() {
     Array.from($('#import-preview').children).forEach(figure =>
         figure.classList.toggle('picked', state.picked.includes(figure.dataset.name)));
     renderPickedCount();
+}
+
+/**
+ * Кто главный. Обложки набора в игре нет, поэтому пометка идёт в два места сразу: default слота и
+ * первое имя в списке набора. Пока никого не пометили, всё как раньше — ведёт первая картинка.
+ */
+function renderMain() {
+    Array.from($('#import-preview').children).forEach(figure =>
+        figure.classList.toggle('main', figure.dataset.name === state.main));
+    $('#import-main').textContent = state.main ? t('import.mainIs') + state.main : '';
+    $('#import-main-clear').classList.toggle('hidden', !state.main);
 }
 
 function renderPickedCount() {
@@ -1844,6 +1872,10 @@ $('#import-clear').onclick = () => {
     state.picked = [];
     state.lastPicked = -1;
     renderPicked();
+};
+$('#import-main-clear').onclick = () => {
+    state.main = '';                                     // снова ведёт первая картинка, как до пометки
+    renderMain();
 };
 $('#import-browse').onclick = () => openPicker($('#import-from').value.trim(), path => {
     $('#import-from').value = path;

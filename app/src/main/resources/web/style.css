@@ -291,6 +291,25 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
 .grid.pickable figure:hover, .grid.cut figure:hover { border-color: var(--line); }
 .grid.pickable figure.picked, .grid.cut figure.picked { border-color: var(--accent); background: var(--panel-2); }
 
+/* Пометка главного: обложки набора в игре нет, но default слота и первое место в списке — есть. */
+.grid.pickable figure { position: relative; }
+.grid.pickable .main-mark {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    padding: 0 5px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    opacity: 0;
+}
+.grid.pickable figure:hover .main-mark { opacity: 1; }
+.grid.pickable figure.main .main-mark { opacity: 1; color: var(--warn); border-color: var(--warn); }
+.grid.pickable figure.main { border-color: var(--warn); }
+
 /* Вырезанное лежит на прозрачном фоне: под миниатюрой клетка, иначе белую фигуру не разглядеть. */
 .grid.cut img {
     cursor: zoom-in;

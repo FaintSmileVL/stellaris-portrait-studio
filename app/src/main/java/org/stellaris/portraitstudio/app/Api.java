@@ -181,7 +181,7 @@ public class Api {
             case "plan/import":
                 return planImport(query.get("from"), query.get("name"), query.get("slot"),
                         query.get("files"), query.get("mode"), query.get("class"),
-                        query.get("title"), query.get("target"));
+                        query.get("title"), query.get("target"), query.get("main"));
             case "apply":
                 return apply(query.get("id"));
             case "backups":
@@ -761,10 +761,12 @@ public class Api {
     /**
      * @param files  выбранные имена файлов через '|'; пусто — берём всю папку
      * @param target что дополнять в режиме add: имя набора мода или имя уже закрытого слота
+     * @param main   имя файла, помеченного главным: его портрет станет default слота и первым
+     *               именем в списке набора. Обложки набора в игре нет — это оба её заменителя
      */
     private Response planImport(String from, String name, String slot, String files,
-                                String mode, String speciesClass, String title, String target)
-            throws IOException {
+                                String mode, String speciesClass, String title, String target,
+                                String main) throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
@@ -784,13 +786,13 @@ public class Api {
         session.openForImport(sourceDir.toAbsolutePath().normalize());
         if (append) {
             return planResponse(new PortraitSetAppender(session.gameDir(), session.modDir(),
-                    Session.FILE_PREFIX).plan(sourceDir, only, target));
+                    Session.FILE_PREFIX).plan(sourceDir, only, target, main));
         }
         PortraitSetImporter importer =
                 new PortraitSetImporter(session.gameDir(), session.modDir(), Session.FILE_PREFIX);
         ChangeSet plan = fresh
-                ? importer.planNewSet(sourceDir, only, name, speciesClass, title)
-                : importer.plan(sourceDir, only, name, slot);
+                ? importer.planNewSet(sourceDir, only, name, speciesClass, title, main)
+                : importer.plan(sourceDir, only, name, slot, main);
         return planResponse(plan);
     }
 

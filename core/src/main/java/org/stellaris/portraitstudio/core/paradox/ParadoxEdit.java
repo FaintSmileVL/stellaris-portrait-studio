@@ -22,21 +22,12 @@ public final class ParadoxEdit {
      * @return новый текст или null, если такого блока в файле нет
      */
     public static String appendToBlock(String text, List<String> path, List<String> lines) {
-        int from = 0;
-        int to = text.length();
-        int close = -1;
-        for (String key : path) {
-            int[] body = blockBody(text, from, to, key);
-            if (body == null) {
-                return null;
-            }
-            from = body[0];
-            to = body[1];
-            close = body[1];
-        }
-        if (close < 0) {
+        int[] body = body(text, path);
+        if (body == null) {
             return null;
         }
+        int from = body[0];
+        int close = body[1];
         if (!text.substring(from, close).contains("\n")) {
             // блок записан в одну строку — дописываем в неё же: строка, поставленная перед ней,
             // ушла бы на уровень выше, и add оказался бы не в контексте, а рядом с ним
@@ -52,6 +43,105 @@ public final class ParadoxEdit {
         // перед закрывающей скобкой обычно стоит её собственный отступ — вставляем до него
         int at = lineStart(text, close);
         return text.substring(0, at) + inserted + text.substring(at);
+    }
+
+    /**
+     * То же, но в начало блока: порядок имён в наборе — это порядок в интерфейсе игры, поэтому
+     * главному портрету место первым, а не последним.
+     */
+    public static String prependToBlock(String text, List<String> path, List<String> lines) {
+        int[] body = body(text, path);
+        if (body == null) {
+            return null;
+        }
+        int from = body[0];
+        int close = body[1];
+        if (!text.substring(from, close).contains("\n")) {
+            String inline = String.join(" ", lines);
+            String space = text.charAt(from) == ' ' ? "" : " ";
+            return text.substring(0, from) + space + inline + " " + text.substring(from);
+        }
+        String indent = indentInside(text, from, close);
+        StringBuilder inserted = new StringBuilder();
+        for (String line : lines) {
+            inserted.append(indent).append(line).append("\n");
+        }
+        int at = text.indexOf('\n', from) + 1;              // сразу после строки с открывающей скобкой
+        return text.substring(0, at) + inserted + text.substring(at);
+    }
+
+    /**
+     * Меняет значение простого поля внутри блока — {@code default = имя} у portrait_group.
+     *
+     * @return новый текст; null, если блока или поля в нём нет
+     */
+    public static String replaceValue(String text, List<String> path, String key, String value) {
+        int[] body = body(text, path);
+        if (body == null) {
+            return null;
+        }
+        int[] span = valueSpan(text, body[0], body[1], key);
+        return span == null ? null
+                : text.substring(0, span[0]) + value + text.substring(span[1]);
+    }
+
+    /** Границы тела блока по пути ключей: {после скобки, закрывающая}. */
+    private static int[] body(String text, List<String> path) {
+        int from = 0;
+        int to = text.length();
+        int[] body = null;
+        for (String key : path) {
+            body = blockBody(text, from, to, key);
+            if (body == null) {
+                return null;
+            }
+            from = body[0];
+            to = body[1];
+        }
+        return body;
+    }
+
+    /** Границы значения поля {@code key = value} на текущем уровне. */
+    private static int[] valueSpan(String text, int from, int to, String key) {
+        int i = from;
+        while (i < to) {
+            i = skipSpace(text, i, to);
+            if (i >= to || text.charAt(i) == '}') {
+                return null;
+            }
+            char c = text.charAt(i);
+            if (c == '{') {
+                int close = matchBrace(text, i, to);
+                i = close < 0 ? to : close + 1;
+                continue;
+            }
+            if (OPERATORS.indexOf(c) >= 0) {
+                i++;
+                continue;
+            }
+            int wordEnd = wordEnd(text, i, to);
+            String word = unquote(text.substring(i, wordEnd));
+            int j = skipSpace(text, wordEnd, to);
+            if (j < to && OPERATORS.indexOf(text.charAt(j)) >= 0) {
+                while (j < to && OPERATORS.indexOf(text.charAt(j)) >= 0) {
+                    j++;
+                }
+                j = skipSpace(text, j, to);
+                if (j < to && text.charAt(j) == '{') {
+                    int close = matchBrace(text, j, to);
+                    i = close < 0 ? to : close + 1;
+                    continue;
+                }
+                int end = wordEnd(text, j, to);
+                if (word.equals(key)) {
+                    return new int[]{j, end};
+                }
+                i = end;
+                continue;
+            }
+            i = wordEnd;
+        }
+        return null;
     }
 
     /** Границы тела блока {@code key = { ... }} на текущем уровне: {после скобки, закрывающая}. */
