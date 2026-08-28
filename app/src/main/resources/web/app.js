@@ -81,6 +81,7 @@ const state = {
     cutVersion: {},
     modelWarming: false,
     modelTimer: 0,
+    sets: [],
     retouch: null,
     retouchMode: 'erase',
     shownIssues: [],
@@ -1305,7 +1306,7 @@ async function planImport() {
     showPlan(await api('plan/import', {
         from: $('#import-from').value.trim(),
         name: named ? $('#import-name').value.trim() : '',
-        slot: $('#import-slot').value.trim(),
+        slot: $('#import-slot').value,                   // из списка, руками уже не вписывают
         files: state.picked.join('|')                    // пусто — берём всю папку
     }));
 }
@@ -1314,6 +1315,7 @@ async function planImport() {
 function renderImportMode() {
     const named = $('#import-mode-named').checked;
     $('#import-name-row').classList.toggle('hidden', !named);
+    renderImportSlots();
 }
 
 /** Сколько картинок показываем за раз: папка портретов бывает и на несколько сотен файлов. */
@@ -1573,6 +1575,7 @@ async function applyPlan() {
     $('#plan-apply').disabled = true;
     $('#plan-panel').classList.add('hidden');
     toast(t('plan.applied') + result.written + t('plan.appliedRemoved') + result.deleted);
+    await loadSlotList();                                // закрытый слот уходит из списка свободных
     // нарезанные портреты только что легли на диск — дальше их импортируют, папка уже известна
     if (state.cutTarget) {
         $('#import-from').value = state.cutTarget;
@@ -1627,27 +1630,62 @@ async function restore(stamp) {
  * Список слотов для импорта: свободные сверху, а внутри — наборы, где ванили осталось больше.
  * Заполненность набора подписана рядом, иначе непонятно, во что именно вставляешь.
  */
+/**
+ * Наборы и слоты для импорта. Слот раньше вписывали руками, подглядывая в подсказку, — а имена
+ * вроде pre_fun13 не запоминаются и не проверяются. Теперь сначала набор, потом слот внутри него,
+ * и в обычном режиме на выбор даются только незакрытые: закрывать второй раз уже закрытое —
+ * это затирать собственную работу.
+ */
 async function loadSlotList() {
     const data = await api('sets');
-    const rows = [];
-    data.sets.forEach(set => set.slots.forEach(slot => rows.push({
-        name: slot.name,
-        covered: slot.covered,
-        share: set.total ? set.covered / set.total : 1,
-        label: `${set.name} ${set.covered}/${set.total} · `
-            + t(slot.covered ? 'slot.taken' : 'slot.free')
-    })));
-    rows.sort((a, b) => (a.covered - b.covered) || (a.share - b.share) || a.name.localeCompare(b.name));
+    state.sets = data.sets.filter(set => set.total > 0);
+    // сверху те, где свободного больше: с них и продолжают закрывать мод
+    state.sets.sort((a, b) => (b.total - b.covered) - (a.total - a.covered)
+        || a.name.localeCompare(b.name));
 
-    const list = $('#slot-list');
+    const list = $('#import-set');
+    const chosen = list.value;
     list.innerHTML = '';
-    rows.forEach(row => {
+    state.sets.forEach(set => {
         const option = document.createElement('option');
-        option.value = row.name;
-        option.label = row.label;                        // datalist показывает подпись рядом с именем
-        option.textContent = row.label;
+        option.value = set.name;
+        option.textContent = `${set.name} · ${set.total - set.covered} ${t('import.freeOf')} ${set.total}`;
         list.append(option);
     });
+    if (chosen && state.sets.some(set => set.name === chosen)) {
+        list.value = chosen;                             // выбор пережил обновление списка
+    }
+    renderImportSlots();
+}
+
+/** Слоты выбранного набора: в режиме замены — только свободные. */
+function renderImportSlots() {
+    const set = (state.sets || []).find(entry => entry.name === $('#import-set').value);
+    const named = $('#import-mode-named').checked;
+    const list = $('#import-slot');
+    const note = $('#import-slot-note');
+    const chosen = list.value;
+    list.innerHTML = '';
+    if (!set) {
+        note.textContent = '';
+        return;
+    }
+    // в режиме своего имени показываем все слоты: там мододел сам знает, что переписывает
+    const slots = named ? set.slots : set.slots.filter(slot => !slot.covered);
+    slots.forEach(slot => {
+        const option = document.createElement('option');
+        option.value = slot.name;
+        option.textContent = slot.covered ? `${slot.name} · ${t('slot.taken')}` : slot.name;
+        list.append(option);
+    });
+    if (chosen && slots.some(slot => slot.name === chosen)) {
+        list.value = chosen;
+    }
+    const empty = slots.length === 0;
+    list.disabled = empty;
+    $('#import-plan').disabled = empty;
+    note.textContent = empty ? t('import.allTaken') : '';
+    note.classList.toggle('warn', empty);
 }
 
 /* ---------- Wiring ---------- */
@@ -1685,6 +1723,7 @@ $('#fix-overrides').onclick = planFix;
 $('#import-plan').onclick = planImport;
 $('#import-mode-replace').onchange = renderImportMode;
 $('#import-mode-named').onchange = renderImportMode;
+$('#import-set').onchange = renderImportSlots;
 renderImportMode();
 $('#plan-apply').onclick = applyPlan;
 

@@ -191,6 +191,18 @@ input {
     margin-bottom: 12px;
 }
 
+/* Списки набора и слота стоят в ряд и должны читаться как поля ввода рядом с ними. */
+.row select {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 5px;
+    max-width: 100%;
+}
+
+.row select:disabled { opacity: .45; }
+
 label { display: block; color: var(--muted); margin-bottom: 4px; }
 .hint { color: var(--muted); max-width: 620px; }
 
@@ -319,6 +331,7 @@ label.inline input { display: inline-block; width: auto; margin: 0; }
     pointer-events: none;
 }
 
+.hint.warn { color: var(--warn); }
 .note { color: var(--muted); margin: 2px 0; }
 .change { font-family: Consolas, monospace; font-size: 12px; padding: 3px 0; }
 .change .new { color: var(--ok); }

@@ -178,8 +178,11 @@
             <input id="import-name" placeholder="mam_neko" data-tip="tip.importName">
         </div>
         <label data-i18n="import.slot">Vanilla slot to take over</label>
-        <input id="import-slot" list="slot-list" placeholder="mam9" data-tip="tip.importSlot">
-        <datalist id="slot-list"></datalist>
+        <div class="row">
+            <select id="import-set" data-tip="tip.importSet"></select>
+            <select id="import-slot" data-tip="tip.importSlot"></select>
+        </div>
+        <div id="import-slot-note" class="hint"></div>
         <button id="import-plan" class="primary" data-i18n="action.preview" data-tip="tip.preview">Preview</button>
     </section>
 </main>
