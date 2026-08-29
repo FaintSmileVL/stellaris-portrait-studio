@@ -1415,7 +1415,13 @@ async function planCutout() {
 
 /** По умолчанию кладём рядом с модом: оттуда портреты и импортируются в набор. */
 function defaultCutTarget() {
-    return state.mod ? state.mod.replace(/[\\/]+$/, '') + '\\cutout' : '';
+    if (!state.mod) {
+        return '';
+    }
+    // state.mod — это найденный мод целиком, а не путь: обращение к нему как к строке роняло
+    // обработчик, и кнопка «Обзор» молча не делала ничего
+    const path = state.mod.path.replace(/[\\/]+$/, '');
+    return path + (path.includes('\\') ? '\\' : '/') + 'cutout';
 }
 
 /* ---------- Plans ---------- */

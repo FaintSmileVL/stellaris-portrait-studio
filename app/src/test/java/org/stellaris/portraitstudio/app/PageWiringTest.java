@@ -54,6 +54,27 @@ class PageWiringTest {
         assertEquals(List.of(), unknown, "страница просит строки, которых нет в словаре");
     }
 
+    /**
+     * Выбранные игра и мод — это найденные записи целиком, а не пути к ним. Обращение к полю,
+     * которого у записи нет, роняет обработчик молча: кнопка «Обзор» на вкладке нарезки так и
+     * не работала с самого её появления, потому что путь брали из {@code state.mod} напрямую.
+     */
+    @Test
+    void scriptReadsOnlyFieldsTheServerSendsForGameAndMod() throws IOException {
+        String script = read("/web/app.js");
+        // ровно то, что кладёт Api.describe и Api.locate; появится новое поле — дописать сюда
+        Set<String> sent = Set.of("path", "name", "version", "supported", "workshop");
+
+        List<String> unknown = new ArrayList<>();
+        Matcher matcher = Pattern.compile("state\\.(?:mod|game)\\.(\\w+)").matcher(script);
+        while (matcher.find()) {
+            if (!sent.contains(matcher.group(1))) {
+                unknown.add(matcher.group());
+            }
+        }
+        assertEquals(List.of(), unknown, "сценарий читает у мода или игры поля, которых сервер не шлёт");
+    }
+
     @Test
     void scriptCarriesNoDeadCodeAfterReturn() throws IOException {
         // именно так однажды пропала панель плана: строки уехали за return и молча перестали работать
