@@ -52,6 +52,12 @@
         <div class="toolbar">
             <span id="coverage-total" class="total"></span>
             <button id="refresh-audit" data-i18n="action.refresh" data-tip="tip.refresh">Refresh</button>
+            <!-- закрытые наборы занимают экраны и мешают искать незакрытые: их можно убрать с глаз -->
+            <label class="inline" data-tip="tip.hideDone">
+                <input type="checkbox" id="hide-done">
+                <span data-i18n="coverage.hideDone">Hide the finished ones</span>
+            </label>
+            <span id="coverage-hidden" class="note"></span>
         </div>
         <table id="coverage-table">
             <thead>

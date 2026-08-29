@@ -90,6 +90,7 @@ const state = {
     openSlots: [],
     pickedSlots: [],
     pickedPortraits: [],
+    hideDone: false,
     onPortraitPick: null,
     picked: [],
     lastPicked: -1,
@@ -433,7 +434,13 @@ function renderCoverage() {
         : '';
     const body = $('#coverage-table tbody');
     body.innerHTML = '';
-    report.coverage.forEach(set => {
+    // закрытый набор в работе больше не участвует, а места занимает столько же, сколько прочие
+    const finished = set => set.total > 0 && set.covered >= set.total;
+    const done = report.coverage.filter(finished).length;
+    const shown = state.hideDone ? report.coverage.filter(set => !finished(set)) : report.coverage;
+    // сказать, сколько убрано: пустая или короткая таблица не должна выглядеть недосчитавшейся
+    $('#coverage-hidden').textContent = state.hideDone && done ? t('coverage.hidden') + done : '';
+    shown.forEach(set => {
         const share = set.total ? set.covered / set.total : 0;
         const row = document.createElement('tr');
         // откуда набор: свой, базовый или из дополнения — у последнего он есть не у всех игроков
@@ -1982,6 +1989,13 @@ $('#lang').onchange = async event => {
     applyLanguage();
 };
 $('#refresh-audit').onclick = refreshAudit;
+$('#hide-done').onchange = event => {
+    state.hideDone = event.target.checked;
+    remember('hide-done', state.hideDone ? '1' : '0');
+    if (state.audit) {
+        renderCoverage();                                // перечитывать мод ради показа незачем
+    }
+};
 $('#show-backups').onclick = showBackups;
 $('#fill-selected').onclick = () => planFill(state.openSet, state.pickedSlots);
 $('#clean-selected').onclick = () => cleanTargets(pickedClosed());
@@ -2095,6 +2109,7 @@ $('#scan-cancel').onclick = async () => {
 function applySettings() {
     state.lang = saved('lang', state.lang);
     state.showWorkshop = saved('workshop') === '1';
+    state.hideDone = saved('hide-done') === '1';
     state.renumber = saved('renumber', '1') !== '0';
     try {
         state.companions = JSON.parse(saved('companions', '[]'));
@@ -2103,6 +2118,7 @@ function applySettings() {
     }
     $('#lang').value = state.lang;
     $('#show-workshop').checked = state.showWorkshop;
+    $('#hide-done').checked = state.hideDone;
     $('#import-from').value = saved('import-from');
     $('#cutout-from').value = saved('cutout-from');
     $('#cutout-to').value = saved('cutout-to');
