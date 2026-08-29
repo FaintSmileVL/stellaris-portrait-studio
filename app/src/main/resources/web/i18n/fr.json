@@ -82,6 +82,7 @@
     "import.class": "Classe d’espèce",
     "import.coveredOf": "à vous sur",
     "import.empty": "Aucune image lisible ici. Formats acceptés : png, jpg, bmp, gif.",
+    "import.everySetTaken": "Votre mod couvre déjà tous les ensembles d’origine : il n’y a plus rien à reprendre. Utilisez « ajouter à ce qui existe » pour mettre d’autres portraits dans un emplacement.",
     "import.folder": "Dossier d’images",
     "import.found": "Images dans ce dossier : ",
     "import.freeOf": "libres sur",

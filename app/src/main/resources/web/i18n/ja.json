@@ -82,6 +82,7 @@
     "import.class": "種族クラス",
     "import.coveredOf": "件中あなたの分",
     "import.empty": "読める画像がありません。png、jpg、bmp、gif に対応しています。",
+    "import.everySetTaken": "モッドはすでにバニラの組をすべて置き換えています。奪う先はもうありません。枠に立ち絵を足すなら「すでにあるものに足す」を選んでください。",
     "import.folder": "画像の入ったフォルダー",
     "import.found": "このフォルダーの画像: ",
     "import.freeOf": "空き / 全",

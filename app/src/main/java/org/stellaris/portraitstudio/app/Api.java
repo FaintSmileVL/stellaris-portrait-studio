@@ -151,6 +151,10 @@ public class Api {
         switch (path) {
             case "locate":
                 return locate();
+            case "settings":
+                return settings();
+            case "settings/save":
+                return saveSetting(query.get("key"), query.get("value"));
             case "browse":
                 return browse(query.get("path"));
             case "select":
@@ -225,6 +229,25 @@ public class Api {
                 return Response.error("неизвестный запрос: " + path
                         + " — похоже, интерфейс новее запущенной сборки. Перезапустите приложение");
         }
+    }
+
+    /**
+     * Что было выбрано в прошлый раз. Хранит это приложение, а не браузер: стенд каждый раз
+     * поднимается на новом порту, и память браузера, привязанная к адресу, обнулялась вместе с ним.
+     */
+    private Response settings() {
+        Json json = Json.object();
+        session.settings().all().forEach(json::field);
+        return Response.json(json.end());
+    }
+
+    /** @param value пусто — настройку забываем: «ничего не выбрано» тоже состояние */
+    private Response saveSetting(String key, String value) {
+        if (key == null || key.isBlank()) {
+            return Response.error("нужно имя настройки");
+        }
+        session.settings().put(key, value == null ? "" : value);
+        return Response.json(Json.object().field("saved", key).end());
     }
 
     private Response locate() {

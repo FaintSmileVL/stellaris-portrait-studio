@@ -82,6 +82,7 @@
     "import.class": "Spezies-Klasse",
     "import.coveredOf": "deine von",
     "import.empty": "Hier gibt es keine lesbaren Bilder. Unterstützt: png, jpg, bmp, gif.",
+    "import.everySetTaken": "Dein Mod deckt bereits jeden Vanilla-Satz ab — es bleibt nichts zu übernehmen. Nimm „zu dem hinzufügen, was schon da ist“, um einem Platz weitere Porträts zu geben.",
     "import.folder": "Ordner mit Bildern",
     "import.found": "Bilder in diesem Ordner: ",
     "import.freeOf": "frei von",

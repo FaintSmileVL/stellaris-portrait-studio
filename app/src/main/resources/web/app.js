@@ -2,6 +2,27 @@
 
 const TOKEN = new URLSearchParams(location.search).get('token') || '';
 
+/**
+ * Что было выбрано в прошлый раз. Хранит это приложение, а не браузер: стенд поднимается на
+ * свободном порту, адрес каждый раз другой, а память браузера привязана к адресу целиком — из-за
+ * этого мод, соседи и язык обнулялись при каждом запуске. Здесь только зеркало серверного файла:
+ * читаем при старте, пишем по мере выбора.
+ */
+const settings = {};
+const saved = (key, fallback) => settings[key] === undefined || settings[key] === ''
+    ? (fallback === undefined ? '' : fallback) : settings[key];
+
+function remember(key, value) {
+    const text = value === null || value === undefined ? '' : String(value);
+    if (settings[key] === text) {
+        return;                                          // не гоняем запрос ради того же значения
+    }
+    settings[key] = text;
+    api('settings/save', {key: key, value: text}, true).catch(() => {
+        // не записалось — работе это не мешает, в следующий раз просто спросим заново
+    });
+}
+
 /** Языки интерфейса: код и самоназвание. Сами тексты лежат в web/i18n/<код>.json. */
 const LANGS = [
     {code: 'en', name: 'English'},
@@ -61,9 +82,9 @@ function browserLanguage() {
 }
 
 const state = {
-    lang: localStorage.getItem('sps-lang') || browserLanguage(),
-    showWorkshop: localStorage.getItem('sps-workshop') === '1',
-    companions: JSON.parse(localStorage.getItem('sps-companions') || '[]'),
+    lang: browserLanguage(),
+    showWorkshop: false,
+    companions: [],
     found: null,
     openSet: null,
     openSlots: [],
@@ -89,7 +110,7 @@ const state = {
     retouch: null,
     retouchMode: 'erase',
     shownIssues: [],
-    renumber: localStorage.getItem('sps-renumber') !== '',
+    renumber: true,
     game: null,
     mod: null,
     audit: null,
@@ -178,7 +199,7 @@ async function loadSetup() {
     $('#app-version').textContent = state.found.appVersion;
     // язык системы важнее языка браузера, но выбор пользователя важнее обоих
     const system = matchLanguage(state.found.systemLang);
-    if (!localStorage.getItem('sps-lang') && system && system !== state.lang
+    if (!saved('lang') && system && system !== state.lang
             && await loadLanguage(system)) {
         state.lang = system;
         $('#lang').value = system;
@@ -186,9 +207,19 @@ async function loadSetup() {
     }
     const games = $('#games');
     games.innerHTML = '';
-    state.found.games.forEach(game =>
-        games.append(card(game.path, game.version || '', () => selectGame(game))));
-    if (state.found.games.length === 1) {
+    const lastGame = saved('game');
+    state.found.games.forEach(game => {
+        const el = card(game.path, game.version || '', () => selectGame(game));
+        if (game.path === lastGame) {
+            el.classList.add('selected');
+        }
+        games.append(el);
+    });
+    // одну находим сами, а из нескольких берём ту, с которой работали прошлый раз
+    const known = state.found.games.find(game => game.path === lastGame);
+    if (known) {
+        selectGame(known, true);
+    } else if (state.found.games.length === 1) {
         selectGame(state.found.games[0], true);
     }
     renderMods();
@@ -197,11 +228,11 @@ async function loadSetup() {
 
     // Прошлый мод возвращаем сам: без него пусты и покрытие, и списки на импорте, а понять,
     // что всё упирается в невыбранный мод, по пустому списку невозможно.
-    const remembered = localStorage.getItem('sps-mod');
-    const known = state.found.mods.concat(state.found.workshopMods || [])
+    const remembered = saved('mod');
+    const knownMod = state.found.mods.concat(state.found.workshopMods || [])
         .find(mod => mod.path === remembered);
-    if (known && !state.mod) {
-        selectMod(known);
+    if (knownMod && !state.mod) {
+        selectMod(knownMod);
     }
 }
 
@@ -260,7 +291,7 @@ function toggleCompanion(path, enabled) {
     if (enabled) {
         state.companions.push(path);
     }
-    localStorage.setItem('sps-companions', JSON.stringify(state.companions));
+    remember('companions', JSON.stringify(state.companions));
     renderSelection();
     trySelect();
 }
@@ -281,6 +312,7 @@ function card(title, meta, onClick) {
 
 function selectGame(game, silent) {
     state.game = game;
+    remember('game', game.path);
     renderSelection();
     if (!silent) {
         toast(game.path);
@@ -290,7 +322,7 @@ function selectGame(game, silent) {
 
 function selectMod(mod) {
     state.mod = mod;
-    localStorage.setItem('sps-mod', mod.path);           // вернёмся к нему при следующем запуске
+    remember('mod', mod.path);                           // вернёмся к нему при следующем запуске
     state.companions = state.companions.filter(path => path !== mod.path);
     renderSelection();
     renderCompanions();
@@ -312,7 +344,7 @@ async function trySelect() {
     });
     if (selection.also.join('|') !== state.companions.join('|')) {
         state.companions = selection.also;               // папки могли исчезнуть с прошлого запуска
-        localStorage.setItem('sps-companions', JSON.stringify(state.companions));
+        remember('companions', JSON.stringify(state.companions));
         renderSelection();
         renderCompanions();
     }
@@ -767,7 +799,7 @@ function renderIssues(issues) {
             renumberBox.checked = state.renumber;
             renumberBox.onchange = () => {
                 state.renumber = renumberBox.checked;
-                localStorage.setItem('sps-renumber', state.renumber ? '1' : '');
+                remember('renumber', state.renumber ? '1' : '0');
             };
             const renumberText = document.createElement('span');
             renumberText.textContent = t('action.renumber');
@@ -1373,7 +1405,7 @@ function setRetouchMode(mode) {
 async function planCutout() {
     const to = $('#cutout-to').value.trim() || defaultCutTarget();
     $('#cutout-to').value = to;
-    localStorage.setItem('sps-cutout-to', to);
+    remember('cutout-to', to);
     state.cutTarget = to;                                // после записи оттуда сразу пойдёт импорт
     showPlan(await api('plan/cutout', {to: to, pieces: state.cutPicked.join('|')}));
 }
@@ -1754,7 +1786,7 @@ async function applyPlan() {
     // нарезанные портреты только что легли на диск — дальше их импортируют, папка уже известна
     if (state.cutTarget) {
         $('#import-from').value = state.cutTarget;
-        localStorage.setItem('sps-import-from', state.cutTarget);
+        remember('import-from', state.cutTarget);
         await showImportPreview(state.cutTarget);
         state.cutTarget = null;
     }
@@ -1831,9 +1863,13 @@ async function loadSlotList() {
  */
 function renderSetList() {
     const append = $('#import-mode-add').checked;
+    const replace = $('#import-mode-replace').checked;
     const list = $('#import-set');
     const chosen = list.value;
-    const shown = (state.sets || []).filter(set => append ? set.own || set.covered > 0 : !set.own);
+    // в замене набор без единого свободного слота — тупик: список слотов у него пуст, и выбрать
+    // в нём нечего. Такой набор не показываем вовсе, а не заставляем открывать его и убеждаться
+    const shown = (state.sets || []).filter(set => append ? set.own || set.covered > 0
+        : !set.own && (!replace || set.covered < set.total));
     // сверху то, с чем работают дальше: свои наборы, потом наиболее закрытые — а в замене,
     // наоборот, те, где ванили осталось больше
     shown.sort((a, b) => (append ? (b.own ? 1 : 0) - (a.own ? 1 : 0) || b.covered - a.covered
@@ -1868,11 +1904,14 @@ function renderImportSlots() {
     const chosen = list.value;
     list.innerHTML = '';
     if (!set) {
-        // пустой список сам по себе ничего не объясняет: говорим, чего не хватает
-        note.textContent = state.mod ? '' : t('import.pickModFirst');
-        note.classList.toggle('warn', !state.mod);
+        // пустой список сам по себе ничего не объясняет: говорим, чего не хватает. Наборов может
+        // не быть и по хорошей причине — мод закрыл всю ваниль; тогда сюда идти уже незачем
+        const nothingLeft = state.mod && !$('#import-set').options.length;
+        note.textContent = !state.mod ? t('import.pickModFirst')
+            : nothingLeft ? t('import.everySetTaken') : '';
+        note.classList.toggle('warn', !state.mod || nothingLeft);
         list.disabled = true;
-        $('#import-plan').disabled = !state.mod;
+        $('#import-plan').disabled = true;
         return;
     }
     if (append && set.own) {
@@ -1927,10 +1966,9 @@ LANGS.forEach(lang => {
     option.textContent = lang.name;
     $('#lang').append(option);
 });
-$('#lang').value = state.lang;
 $('#lang').onchange = async event => {
     state.lang = event.target.value;
-    localStorage.setItem('sps-lang', state.lang);
+    remember('lang', state.lang);
     await loadLanguage(state.lang);
     applyLanguage();
 };
@@ -1948,17 +1986,15 @@ $('#import-set').onchange = renderImportSlots;
 renderImportMode();
 $('#plan-apply').onclick = applyPlan;
 
-$('#show-workshop').checked = state.showWorkshop;
 $('#show-workshop').onchange = event => {
     state.showWorkshop = event.target.checked;
-    localStorage.setItem('sps-workshop', state.showWorkshop ? '1' : '');
+    remember('workshop', state.showWorkshop ? '1' : '0');
     if (state.found) {
         renderMods();
         renderCompanions();
     }
 };
 
-$('#import-from').value = localStorage.getItem('sps-import-from') || '';
 $('#import-from').onchange = event => showImportPreview(event.target.value.trim());
 $('#import-preview').onmousedown = startRubberBand;
 $('#page-prev').onclick = () => turnPage(-1);
@@ -1974,14 +2010,12 @@ $('#import-main-clear').onclick = () => {
 };
 $('#import-browse').onclick = () => openPicker($('#import-from').value.trim(), path => {
     $('#import-from').value = path;
-    localStorage.setItem('sps-import-from', path);
+    remember('import-from', path);
     if (!$('#import-name').value.trim()) {
         $('#import-name').value = suggestSetName(path);
     }
     showImportPreview(path);
 });
-$('#cutout-from').value = localStorage.getItem('sps-cutout-from') || '';
-$('#cutout-to').value = localStorage.getItem('sps-cutout-to') || '';
 renderCutCount();                                        // сохранять пока нечего — кнопка серая
 $('#cutout-run').onclick = runCutout;
 $('#cutout-all').onclick = () => pickEveryCut(true);
@@ -1990,7 +2024,7 @@ $('#cutout-save').onclick = planCutout;
 $('#cutout-browse').onclick = () => openPicker($('#cutout-from').value.trim(), path => {
     // папку выбрали — но разбор не начинаем: он может занять минуту, и решает это пользователь
     $('#cutout-from').value = path;
-    localStorage.setItem('sps-cutout-from', path);
+    remember('cutout-from', path);
 });
 $('#retouch-erase').onclick = () => setRetouchMode('erase');
 $('#retouch-keep').onclick = () => setRetouchMode('keep');
@@ -2002,14 +2036,13 @@ $('#retouch-neural').onclick = () => applyRetouch('neural', 0, 0);
 // а это — та же нейросеть, но поверх нынешнего состояния: сколько раз нажмут, столько и пройдёт
 $('#retouch-refine').onclick = () => applyRetouch('refine', 0, 0);
 // способ резки переживает перезапуск: у кого нейросеть, у того она и в следующий раз
-$('#cutout-engine').value = localStorage.getItem('sps-cutout-engine') || 'colour';
 // лист целиком возвращает всё, что потерялось при делении: разрезанного пополам персонажа, голову
 $('#retouch-whole').onclick = () => applyRetouch('whole', 0, 0);
 $('#retouch-split').onclick = () => splitOut('');
 $('#retouch-lasso').onclick = () => setRetouchMode('lasso');
 $('#retouch-take').onclick = () => setRetouchMode('take');
 $('#cutout-engine').onchange = () => {
-    localStorage.setItem('sps-cutout-engine', $('#cutout-engine').value);
+    remember('cutout-engine', $('#cutout-engine').value);
     refreshModel(true);
 };
 $('#model-download').onclick = downloadModel;
@@ -2017,7 +2050,7 @@ $('#retouch-undo').onclick = undoRetouch;
 $('#cutout-to-browse').onclick = () => openPicker($('#cutout-to').value.trim() || defaultCutTarget(),
     path => {
         $('#cutout-to').value = path;
-        localStorage.setItem('sps-cutout-to', path);
+        remember('cutout-to', path);
     });
 $('#picker-choose').onclick = () => {
     $('#picker-panel').classList.add('hidden');
@@ -2045,8 +2078,33 @@ $('#scan-cancel').onclick = async () => {
     showScanProgress(null);
 };
 
+/**
+ * Прошлый выбор на своих местах: язык, отметки, папки и способ нарезки. Всё это лежит у
+ * приложения, поэтому и раскладывается здесь, а не при разборе страницы — до ответа сервера
+ * знать эти значения неоткуда.
+ */
+function applySettings() {
+    state.lang = saved('lang', state.lang);
+    state.showWorkshop = saved('workshop') === '1';
+    state.renumber = saved('renumber', '1') !== '0';
+    try {
+        state.companions = JSON.parse(saved('companions', '[]'));
+    } catch (error) {
+        state.companions = [];                           // список испорчен — начинаем с пустого
+    }
+    $('#lang').value = state.lang;
+    $('#show-workshop').checked = state.showWorkshop;
+    $('#import-from').value = saved('import-from');
+    $('#cutout-from').value = saved('cutout-from');
+    $('#cutout-to').value = saved('cutout-to');
+    $('#cutout-engine').value = saved('cutout-engine', 'colour');
+}
+
 /** Английский нужен всегда как запасной, выбранный язык — поверх него. */
 (async function start() {
+    // настройки первыми: от них зависит и язык, и то, что покажут вкладки
+    Object.assign(settings, await api('settings', {}, true).catch(() => ({})));
+    applySettings();
     await loadLanguage('en');
     if (state.lang !== 'en' && !await loadLanguage(state.lang)) {
         state.lang = 'en';
@@ -2054,5 +2112,9 @@ $('#scan-cancel').onclick = async () => {
     }
     applyLanguage();
     refreshModel(false);
+    const folder = $('#import-from').value.trim();
+    if (folder) {
+        showImportPreview(folder).catch(() => {});       // папка могла исчезнуть с прошлого запуска
+    }
     loadSetup().catch(error => toast(String(error)));
 })();

@@ -82,6 +82,7 @@
     "import.class": "종족 분류",
     "import.coveredOf": "개 중 내 것",
     "import.empty": "읽을 수 있는 이미지가 없습니다. png, jpg, bmp, gif를 지원합니다.",
+    "import.everySetTaken": "모드가 이미 모든 기본 세트를 덮었습니다 — 더 가져올 것이 없습니다. 슬롯에 초상화를 더 넣으려면 ‘이미 있는 것에 추가’를 쓰세요.",
     "import.folder": "이미지가 든 폴더",
     "import.found": "이 폴더의 이미지: ",
     "import.freeOf": "자리 비어 있음 / 전체",

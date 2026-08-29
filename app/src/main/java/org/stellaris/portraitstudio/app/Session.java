@@ -13,6 +13,9 @@ public class Session {
     /** Префикс файлов, которые генерирует утилита: по нему их легко найти и удалить. */
     public static final String FILE_PREFIX = "zz_sps_";
 
+    /** Выбор прошлого запуска: живёт файлом у приложения, потому что порт стенда каждый раз новый. */
+    private final Settings settings = new Settings();
+
     private volatile Path gameDir;
     private volatile Path modDir;
     /** Моды, которые грузятся вместе с выбранным: их портреты тоже закрывают слоты. */
@@ -24,6 +27,10 @@ public class Session {
     /** Куда правка ляжет, если это не сам мод: нарезку складывают и в стороннюю папку. */
     private final Map<String, Path> bases = new ConcurrentHashMap<>();
     private final AtomicInteger planCounter = new AtomicInteger();
+
+    public Settings settings() {
+        return settings;
+    }
 
     public Path gameDir() {
         return gameDir;

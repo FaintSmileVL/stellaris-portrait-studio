@@ -82,6 +82,7 @@
     "import.class": "Classe de espécie",
     "import.coveredOf": "tuas de",
     "import.empty": "Não há imagens legíveis aqui. Aceites: png, jpg, bmp, gif.",
+    "import.everySetTaken": "O seu mod já cobre todos os conjuntos originais — não resta nada para substituir. Use «acrescentar ao que já existe» para pôr mais retratos num espaço.",
     "import.folder": "Pasta com imagens",
     "import.found": "Imagens nesta pasta: ",
     "import.freeOf": "livres de",

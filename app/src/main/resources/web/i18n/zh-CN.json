@@ -82,6 +82,7 @@
     "import.class": "物种类别",
     "import.coveredOf": "个属于你，共",
     "import.empty": "这里没有可读的图片。支持 png、jpg、bmp、gif。",
+    "import.everySetTaken": "模组已经覆盖了全部原版套组，没有可替换的了。想给某个槽位再添立绘，请选“添加到已有的内容”。",
     "import.folder": "图片所在文件夹",
     "import.found": "该文件夹中的图片：",
     "import.freeOf": "空位，共",

@@ -82,6 +82,7 @@
     "import.class": "Species class",
     "import.coveredOf": "yours of",
     "import.empty": "No readable images here. Supported: png, jpg, bmp, gif.",
+    "import.everySetTaken": "Your mod already covers every vanilla set — there is nothing left to take over. Use “add to what is there” to put more portraits into a slot.",
     "import.folder": "Folder with images",
     "import.found": "Images in this folder: ",
     "import.freeOf": "free of",
