@@ -21,6 +21,7 @@ import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetAppender;
+import org.stellaris.portraitstudio.core.ops.PortraitSetCleaner;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
 import org.stellaris.portraitstudio.core.ops.RoleSplitter;
 import org.stellaris.portraitstudio.core.ops.SheetCutter;
@@ -182,6 +183,8 @@ public class Api {
                 return planImport(query.get("from"), query.get("name"), query.get("slot"),
                         query.get("files"), query.get("mode"), query.get("class"),
                         query.get("title"), query.get("target"), query.get("main"));
+            case "plan/clean":
+                return planClean(query.get("targets"), query.get("only"));
             case "apply":
                 return apply(query.get("id"));
             case "backups":
@@ -462,6 +465,12 @@ public class Api {
         }
         AuditReport report = auditor.run();
 
+        // свой набор мода снимается целиком и по имени, ванильный — только по своим слотам,
+        // поэтому очистке нужно знать, чей набор перед ней
+        Set<String> own = new java.util.LinkedHashSet<>();
+        for (PortraitSet set : PortraitScanner.readPortraitSets(session.modDir())) {
+            own.add(set.name());
+        }
         List<String> coverage = new ArrayList<>();
         for (SetCoverage set : report.coverage()) {
             coverage.add(Json.object()
@@ -469,6 +478,7 @@ public class Api {
                     .field("class", set.speciesClass())
                     .field("covered", set.covered())
                     .field("total", set.total())
+                    .field("own", own.contains(set.set()))
                     .strings("missing", set.missing())
                     .end());
         }
@@ -794,6 +804,26 @@ public class Api {
                 ? importer.planNewSet(sourceDir, only, name, speciesClass, title, main)
                 : importer.plan(sourceDir, only, name, slot, main);
         return planResponse(plan);
+    }
+
+    /**
+     * Очистка: снять сделанное модом. Чужие папки утилита не правит, поэтому чистится только сам
+     * мод — слот, закрытый модом-компаньоном, останется закрытым, и план скажет об этом прямо.
+     *
+     * @param targets слоты или свои наборы мода через '|'
+     * @param only    имена портретов через '|'; пусто — цель целиком
+     */
+    private Response planClean(String targets, String only) throws IOException {
+        if (!session.ready()) {
+            return Response.error("сначала выберите игру и мод");
+        }
+        if (targets == null || targets.isBlank()) {
+            return Response.error("нужно указать, что очищать");
+        }
+        List<String> names = Arrays.asList(targets.split("\\|"));
+        List<String> portraits = only == null || only.isEmpty()
+                ? List.of() : Arrays.asList(only.split("\\|"));
+        return planResponse(new PortraitSetCleaner(session.modDir()).plan(names, portraits));
     }
 
     private Response planResponse(ChangeSet plan) {

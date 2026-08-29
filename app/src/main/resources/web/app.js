@@ -68,6 +68,8 @@ const state = {
     openSet: null,
     openSlots: [],
     pickedSlots: [],
+    pickedPortraits: [],
+    onPortraitPick: null,
     picked: [],
     lastPicked: -1,
     main: '',                                            // имя файла, помеченного главным
@@ -414,7 +416,13 @@ function renderCoverage() {
         fill.textContent = t('action.fill');
         fill.title = t('tip.fill');
         fill.onclick = () => planFill(set.set);
-        row.lastElementChild.append(fill);
+        const clean = document.createElement('button');
+        clean.className = 'small danger';
+        clean.textContent = t('action.clean');
+        clean.title = t('tip.clean');
+        clean.disabled = !set.covered;                   // мод сюда ничего не клал — снимать нечего
+        clean.onclick = () => cleanSet(set);
+        row.lastElementChild.append(fill, clean);
         const name = row.querySelector('td');
         name.title = t('tip.openSlots');
         name.onclick = () => openSlots(set);
@@ -488,7 +496,10 @@ async function openOneSlot(slot) {
         + (slot.covered ? ` — ${slot.count}` : ' — ' + t('slot.empty'))));
     body.append(head);
 
+    state.pickedPortraits = [];
+    state.onPortraitPick = null;
     if (slot.covered) {
+        body.append(cleanTools(slot));                   // управление — над сеткой, а не под ней
         await renderRoles(body, slot.name);
     }
 
@@ -502,11 +513,43 @@ async function openOneSlot(slot) {
         img.onmouseenter = () => showZoom(img, portrait.path);
         img.onmouseleave = hideZoom;
         const caption = document.createElement('figcaption');
-        caption.textContent = portrait.name;
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.onchange = () => pickPortrait(portrait.name, check.checked);
+        caption.append(check, document.createTextNode(' ' + portrait.name));
         figure.append(img, caption);
         grid.append(figure);
     });
     body.append(grid);
+}
+
+/** Снять слот целиком или только отмеченные портреты — второе становится доступным по галочкам. */
+function cleanTools(slot) {
+    const tools = document.createElement('div');
+    tools.className = 'toolbar';
+    const whole = document.createElement('button');
+    whole.className = 'small danger';
+    whole.textContent = t('action.cleanSlot');
+    whole.title = t('tip.cleanSlot');
+    whole.onclick = () => cleanTargets([slot.name]);
+
+    const picked = document.createElement('button');
+    picked.className = 'small danger';
+    picked.textContent = t('action.dropPicked');
+    picked.title = t('tip.dropPicked');
+    picked.disabled = true;
+    picked.onclick = () => cleanTargets([slot.name], state.pickedPortraits);
+
+    const hint = document.createElement('span');
+    hint.className = 'note';
+    hint.textContent = t('clean.hint');
+    state.onPortraitPick = () => {
+        picked.disabled = !state.pickedPortraits.length;
+        hint.textContent = state.pickedPortraits.length
+            ? t('slot.picked') + state.pickedPortraits.join(' ') : t('clean.hint');
+    };
+    tools.append(whole, picked, hint);
+    return tools;
 }
 
 /**
@@ -585,6 +628,48 @@ async function planRoles(slot, chosen) {
     showPlan(await api('plan/roles', {slot: slot, map: map}));
 }
 
+/**
+ * Очистка набора целиком. Свой набор мода снимается по имени — вместе с ним уходят и категория,
+ * и название; ванильный набор снимать нечем, у него чистятся закрытые модом слоты.
+ */
+async function cleanSet(set) {
+    if (set.own) {
+        showPlan(await api('plan/clean', {targets: set.set}));
+        return;
+    }
+    const detail = await api('set', {name: set.set});
+    const closed = detail.slots.filter(slot => slot.covered).map(slot => slot.name);
+    if (!closed.length) {
+        toast(t('clean.nothing'));
+        return;
+    }
+    showPlan(await api('plan/clean', {targets: closed.join('|')}));
+}
+
+/** @param only имена портретов; пусто — цель целиком */
+async function cleanTargets(targets, only) {
+    if (!targets.length) {
+        return;
+    }
+    showPlan(await api('plan/clean', {targets: targets.join('|'), only: (only || []).join('|')}));
+}
+
+/** Отмеченные слоты, которые мод и правда закрыл: ванильный очищать нечем. */
+function pickedClosed() {
+    return state.pickedSlots.filter(name =>
+        (state.openSlots.find(slot => slot.name === name) || {}).covered);
+}
+
+function pickPortrait(name, picked) {
+    state.pickedPortraits = state.pickedPortraits.filter(portrait => portrait !== name);
+    if (picked) {
+        state.pickedPortraits.push(name);
+    }
+    if (state.onPortraitPick) {
+        state.onPortraitPick();                          // счётчик меняем на месте, сетку не трогаем
+    }
+}
+
 function pickSlot(name, picked) {
     state.pickedSlots = state.pickedSlots.filter(slot => slot !== name);
     if (picked) {
@@ -597,6 +682,7 @@ function renderSlotSelection() {
     $('#slot-selection').textContent = state.pickedSlots.length
         ? t('slot.picked') + state.pickedSlots.join(' ') : t('slot.pickHint');
     $('#fill-selected').disabled = !state.pickedSlots.length;
+    $('#clean-selected').disabled = !pickedClosed().length;
 }
 
 /* ---------- Issues ---------- */
@@ -1673,6 +1759,14 @@ async function applyPlan() {
         state.cutTarget = null;
     }
     await refreshAudit();
+    // открытая панель слотов описывает мод до правки: очищенный слот должен стать в ней ванильным
+    if (state.openSet && !$('#slot-panel').classList.contains('hidden')) {
+        state.openSlots = (await api('set', {name: state.openSet})).slots;
+        state.pickedSlots = [];
+        state.pickedPortraits = [];
+        renderSlotSelection();
+        renderSlotGrid();
+    }
 }
 
 /* ---------- Откат ---------- */
@@ -1843,6 +1937,7 @@ $('#lang').onchange = async event => {
 $('#refresh-audit').onclick = refreshAudit;
 $('#show-backups').onclick = showBackups;
 $('#fill-selected').onclick = () => planFill(state.openSet, state.pickedSlots);
+$('#clean-selected').onclick = () => cleanTargets(pickedClosed());
 $('#fix-overrides').onclick = planFix;
 $('#import-plan').onclick = planImport;
 $('#import-mode-replace').onchange = renderImportMode;

@@ -12,6 +12,7 @@ import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
+import org.stellaris.portraitstudio.core.ops.PortraitSetCleaner;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
 import org.stellaris.portraitstudio.core.img.Cutout;
 import org.stellaris.portraitstudio.core.img.Models;
@@ -49,6 +50,8 @@ public class Cli {
             "  fix --mod DIR [--apply]              подмена ванильных портретов-моделей",
             "  roles --mod DIR --slot NAME [--apply]  свои портреты правителю, учёному, адмиралу",
             "  import --mod DIR --from DIR --name NAME --slot SLOT [--apply]",
+            "  clean --mod DIR --target SLOT[,SET] [--only NAME,NAME] [--apply]",
+            "                                       снять сделанное: слот снова ванильный",
             "  restore --mod DIR [--stamp NAME] [--apply]   вернуть мод к состоянию до правки",
             "  cutout --from DIR --to DIR [--neural] [--keep-holes] [--apply]",
             "                                       вырезать фигуры из листов с артом",
@@ -178,6 +181,9 @@ public class Cli {
                         : splitter.probe(slot);
                 return execute(plan, modDir, apply);
             }
+            case "clean":
+                return execute(new PortraitSetCleaner(modDir)
+                        .plan(split(options.get("target")), split(options.get("only"))), modDir, apply);
             case "import":
                 return execute(new PortraitSetImporter(gameDir, modDir, Session.FILE_PREFIX)
                         .plan(Paths.get(options.get("from")), options.get("name"), options.get("slot")),

@@ -101,6 +101,10 @@ button {
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #0d1117; font-weight: 600; }
 
+/* Удаление не должно выглядеть как соседнее безобидное действие — но и кричать ему незачем. */
+button.danger { color: var(--bad); border-color: var(--bad); }
+button.danger:hover { border-color: var(--bad); background: var(--panel); }
+
 /* Недоступная кнопка должна выглядеть недоступной, иначе она читается как сломанная. */
 button:disabled { opacity: .45; cursor: not-allowed; }
 button:disabled:hover { border-color: var(--line); }

@@ -1,14 +1,17 @@
 package org.stellaris.portraitstudio.core.paradox;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 /**
- * Дописывает строки внутрь блока, не пересобирая файл.
+ * Правит блоки внутри написанного файла, не пересобирая его: дописывает строки, меняет значения
+ * и вырезает лишнее.
  * <p>
  * Нужна там, где файл написан человеком: набор портретов мододел мог объявить рядом с другими,
  * с комментариями и своим отступом. Сгенерировать такой файл заново — значит стереть чужую работу,
- * поэтому дополнение находит нужный блок в тексте и вставляет строки перед его закрывающей скобкой,
- * а всё остальное остаётся байт в байт.
+ * поэтому правка находит нужный блок в тексте и трогает только его, а всё остальное остаётся
+ * байт в байт.
  */
 public final class ParadoxEdit {
     private static final String OPERATORS = "=<>!?";
@@ -85,11 +88,52 @@ public final class ParadoxEdit {
                 : text.substring(0, span[0]) + value + text.substring(span[1]);
     }
 
-    /** Границы тела блока по пути ключей: {после скобки, закрывающая}. */
+    /**
+     * Вырезает блок {@code ключ = { ... }} целиком — вместе со строкой, на которой он стоял.
+     * <p>
+     * Так снимается сделанное: группа перехваченного слота, объявление портрета, свой набор мода.
+     * Файл при этом не пересобирается: если рядом лежит чужая работа, она остаётся как была.
+     *
+     * @param path путь из ключей блоков-родителей; пустой — искать на верхнем уровне файла
+     * @return новый текст; null, если такого блока нет
+     */
+    public static String removeBlock(String text, List<String> path, String key) {
+        int[] body = body(text, path);
+        if (body == null) {
+            return null;
+        }
+        int[] span = blockSpan(text, body[0], body[1], key);
+        return span == null ? null : cut(text, List.of(new int[]{span[0], span[2] + 1}));
+    }
+
+    /**
+     * Убирает имена из списков внутри блока — везде, где они лежат одиночными элементами.
+     * <p>
+     * Обходит и вложенные блоки: список портретов слота лежит на три уровня вглубь группы
+     * ({@code species = { set = { portraits = { ... } } }}), а у своего набора — прямо в нём.
+     * Ключи и значения вида {@code default = имя} не трогаются: они не элементы списка, и снимать
+     * их надо осмысленно, а не заодно.
+     *
+     * @return новый текст; null, если блока нет. Текст без единого совпадения возвращается как был
+     */
+    public static String removeNames(String text, List<String> path, Collection<String> names) {
+        int[] body = body(text, path);
+        if (body == null) {
+            return null;
+        }
+        List<int[]> spans = new ArrayList<>();
+        collectNames(text, body[0], body[1], names, spans);
+        return cut(text, spans);
+    }
+
+    /**
+     * Границы тела блока по пути ключей: {после скобки, закрывающая}. Пустой путь — весь файл:
+     * на верхнем уровне лежат и {@code portraits}, и объявления наборов.
+     */
     private static int[] body(String text, List<String> path) {
         int from = 0;
         int to = text.length();
-        int[] body = null;
+        int[] body = new int[]{0, text.length()};
         for (String key : path) {
             body = blockBody(text, from, to, key);
             if (body == null) {
@@ -146,6 +190,15 @@ public final class ParadoxEdit {
 
     /** Границы тела блока {@code key = { ... }} на текущем уровне: {после скобки, закрывающая}. */
     private static int[] blockBody(String text, int from, int to, String key) {
+        int[] span = blockSpan(text, from, to, key);
+        return span == null ? null : new int[]{span[1] + 1, span[2]};
+    }
+
+    /**
+     * Границы блока {@code key = { ... }} целиком: {начало ключа, открывающая, закрывающая}.
+     * Вставке хватает тела, а вырезанию нужен и сам ключ — иначе от блока останется его имя.
+     */
+    private static int[] blockSpan(String text, int from, int to, String key) {
         int i = from;
         while (i < to) {
             i = skipSpace(text, i, to);
@@ -179,7 +232,7 @@ public final class ParadoxEdit {
                         return null;
                     }
                     if (word.equals(key)) {
-                        return new int[]{j + 1, close};
+                        return new int[]{i, j, close};
                     }
                     i = close + 1;
                     continue;
@@ -190,6 +243,92 @@ public final class ParadoxEdit {
             i = wordEnd;                                    // одиночный элемент списка
         }
         return null;
+    }
+
+    /**
+     * Места, где перечисленные имена лежат одиночными элементами списков, — по всему поддереву.
+     * Ключи ({@code neko_00 = { ... }}) и значения ({@code default = neko_00}) сюда не попадают:
+     * снаружи они выглядят так же, но значат другое.
+     */
+    private static void collectNames(String text, int from, int to, Collection<String> names,
+                                     List<int[]> found) {
+        int i = from;
+        while (i < to) {
+            i = skipSpace(text, i, to);
+            if (i >= to || text.charAt(i) == '}') {
+                return;
+            }
+            char c = text.charAt(i);
+            if (c == '{') {
+                int close = matchBrace(text, i, to);
+                if (close < 0) {
+                    return;
+                }
+                collectNames(text, i + 1, close, names, found);
+                i = close + 1;
+                continue;
+            }
+            if (OPERATORS.indexOf(c) >= 0) {
+                i++;
+                continue;
+            }
+            int wordEnd = wordEnd(text, i, to);
+            int j = skipSpace(text, wordEnd, to);
+            if (j < to && OPERATORS.indexOf(text.charAt(j)) >= 0) {
+                while (j < to && OPERATORS.indexOf(text.charAt(j)) >= 0) {
+                    j++;
+                }
+                j = skipSpace(text, j, to);
+                if (j < to && text.charAt(j) == '{') {
+                    int close = matchBrace(text, j, to);
+                    if (close < 0) {
+                        return;
+                    }
+                    collectNames(text, j + 1, close, names, found);
+                    i = close + 1;
+                    continue;
+                }
+                i = j < to ? wordEnd(text, j, to) : to;     // ключ = значение
+                continue;
+            }
+            if (names.contains(unquote(text.substring(i, wordEnd)))) {
+                found.add(new int[]{i, wordEnd});
+            }
+            i = wordEnd;
+        }
+    }
+
+    /**
+     * Вырезает куски текста, начиная с последнего: строка, на которой после этого не осталось
+     * ничего, кроме отступа, уходит целиком — иначе от списка остаются пустые строки, а от
+     * вырезанного имени внутри строки — двойной пробел.
+     */
+    private static String cut(String text, List<int[]> spans) {
+        StringBuilder out = new StringBuilder(text);
+        List<int[]> ordered = new ArrayList<>(spans);
+        ordered.sort((a, b) -> Integer.compare(b[0], a[0]));
+        for (int[] span : ordered) {
+            out.delete(span[0], span[1]);
+            int start = span[0];
+            while (start > 0 && out.charAt(start - 1) != '\n') {
+                start--;
+            }
+            int end = start;
+            while (end < out.length() && out.charAt(end) != '\n') {
+                end++;
+            }
+            if (out.substring(start, end).trim().isEmpty()) {
+                out.delete(start, Math.min(end + 1, out.length()));
+            } else if (span[0] > start && span[0] < out.length()
+                    && space(out.charAt(span[0] - 1)) && space(out.charAt(span[0]))) {
+                out.deleteCharAt(span[0]);                  // соседи сомкнулись — лишний пробел долой
+            }
+        }
+        return out.toString();
+    }
+
+    private static boolean space(char c) {
+        return c == ' ' || c == '\t';
     }
 
     /** Отступ последней непустой строки внутри блока — новые строки встают вровень с прежними. */

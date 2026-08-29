@@ -29,6 +29,11 @@ automatically — and the coverage screen shows every portrait set with the slot
 If a patch or an add-on ships alongside your mod, tick it under the mod list: the game loads them
 together, so their portraits count towards coverage as well.
 
+Changed your mind about a set you filled? *Clear* in its coverage row takes your portraits back
+out — the pictures and the lines in the rules alike — and the slots show vanilla again. Open a slot
+to drop single portraits instead, and a set of your own goes away whole, together with its category
+and its name. Every removal is backed up like any other change, so *Undo a change* brings it back.
+
 The same operations are available from the command line:
 
 ```
@@ -38,6 +43,8 @@ dedupe --mod DIR                  remove those copies and close the gap in numbe
 fill --mod DIR --set NAME         spread your folders across every slot of a set
 fix --mod DIR                     override vanilla portraits that a texturefile cannot replace
 import --mod DIR --from DIR --name NAME --slot SLOT
+clean --mod DIR --target SLOT [--only NAME,NAME]
+                                  take your portraits back out: the slot goes vanilla again
 roles --mod DIR --slot NAME       own portraits for the ruler, commanders, scientists, population
 reorganize --mod DIR              lay the pictures out as CLASS/set/slot, rewriting the paths
 cutout --from DIR --to DIR        cut the figures out of art sheets, dropping the flat background
