@@ -29,6 +29,11 @@ automatically — and the coverage screen shows every portrait set with the slot
 If a patch or an add-on ships alongside your mod, tick it under the mod list: the game loads them
 together, so their portraits count towards coverage as well.
 
+What you picked is remembered by the app, not by the browser: game, mod, companions, language and
+the folders you last opened come back on the next launch, even though the stand takes a free port
+and opens on a different address every time. The coverage table also says where each set comes
+from — the base game, or a DLC that not every player owns.
+
 Changed your mind about a set you filled? *Clear* in its coverage row takes your portraits back
 out — the pictures and the lines in the rules alike — and the slots show vanilla again. Open a slot
 to drop single portraits instead, and a set of your own goes away whole, together with its category
