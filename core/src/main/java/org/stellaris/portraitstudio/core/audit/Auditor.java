@@ -83,7 +83,8 @@ public class Auditor {
             }
             report.coverage().add(coverage);
         }
-        report.coverage().sort((a, b) -> Integer.compare(b.total(), a.total()));
+        // по алфавиту: набор ищут по имени, а не по числу слотов в нём
+        report.coverage().sort(Comparator.comparing(SetCoverage::set));
 
         report.portraitsPerSlot(perSlot(allSlots, mod), animatedSlots(allSlots, vanilla));
         report.vanillaLooks(vanilla.models.size(), vanilla.outfits.size());

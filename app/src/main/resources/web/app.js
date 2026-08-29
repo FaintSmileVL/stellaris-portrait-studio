@@ -436,9 +436,12 @@ function renderCoverage() {
     report.coverage.forEach(set => {
         const share = set.total ? set.covered / set.total : 0;
         const row = document.createElement('tr');
+        // откуда набор: свой, базовый или из дополнения — у последнего он есть не у всех игроков
+        const origin = set.own ? t('origin.mod') : set.dlc || t('origin.base');
         row.innerHTML = `
             <td>${set.set}</td>
             <td>${set.class}</td>
+            <td class="${set.dlc && !set.own ? 'dlc' : 'base'}">${origin}</td>
             <td><span class="bar ${share === 1 ? '' : share === 0 ? 'empty' : 'partial'}">
                 <span style="width:${Math.round(share * 100)}%"></span></span> ${set.covered}/${set.total}</td>
             <td class="missing">${set.missing.join(' ')}</td>

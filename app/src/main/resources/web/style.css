@@ -110,6 +110,10 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 button:disabled:hover { border-color: var(--line); }
 button.small { padding: 3px 8px; font-size: 12px; }
 
+/* Набор из дополнения есть не у каждого игрока — это стоит видеть, но кричать об этом незачем. */
+td.dlc { color: var(--warn); }
+td.base { color: var(--muted); }
+
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }

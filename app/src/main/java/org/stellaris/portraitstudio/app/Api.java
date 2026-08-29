@@ -1,5 +1,6 @@
 package org.stellaris.portraitstudio.app;
 
+import org.stellaris.portraitstudio.core.DlcIndex;
 import org.stellaris.portraitstudio.core.GameLocator;
 import org.stellaris.portraitstudio.core.ModEntry;
 import org.stellaris.portraitstudio.core.PortraitData;
@@ -492,6 +493,9 @@ public class Api {
         }
         AuditReport report = auditor.run();
 
+        // откуда набор: базовая игра или дополнение. Число слотов без этого читается неверно —
+        // набор из дополнения виден не всем игрокам, и закрывать его не так спешно
+        Map<String, String> dlc = DlcIndex.ofSets(session.gameDir());
         // свой набор мода снимается целиком и по имени, ванильный — только по своим слотам,
         // поэтому очистке нужно знать, чей набор перед ней
         Set<String> own = new java.util.LinkedHashSet<>();
@@ -506,6 +510,7 @@ public class Api {
                     .field("covered", set.covered())
                     .field("total", set.total())
                     .field("own", own.contains(set.set()))
+                    .field("dlc", dlc.get(set.set()))
                     .strings("missing", set.missing())
                     .end());
         }
