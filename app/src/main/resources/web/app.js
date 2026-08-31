@@ -1418,22 +1418,55 @@ function setRetouchMode(mode) {
 }
 
 async function planCutout() {
-    const to = $('#cutout-to').value.trim() || defaultCutTarget();
-    $('#cutout-to').value = to;
-    remember('cutout-to', to);
+    suggestCutTarget();                                  // поле могли и не тронуть — подставим сами
+    const to = $('#cutout-to').value.trim();
     state.cutTarget = to;                                // после записи оттуда сразу пойдёт импорт
     showPlan(await api('plan/cutout', {to: to, pieces: state.cutPicked.join('|')}));
 }
 
-/** По умолчанию кладём рядом с модом: оттуда портреты и импортируются в набор. */
+/**
+ * По умолчанию кладём рядом с листами: мод в нарезке не участвует вовсе — арт лежит своей папкой,
+ * и результат нужен там же, а не внутри мода, откуда его заодно залило бы в мастерскую. Повторный
+ * разбор нарезанное за листы не примет: обход папки нерекурсивный.
+ */
 function defaultCutTarget() {
-    if (!state.mod) {
+    // пока папка листов не названа — прежнее место, рядом с модом; state.mod здесь весь найденный
+    // мод, а не путь: обращение к нему как к строке роняло обработчик, и «Обзор» молча не работал
+    const base = $('#cutout-from').value.trim() || (state.mod ? state.mod.path : '');
+    if (!base) {
         return '';
     }
-    // state.mod — это найденный мод целиком, а не путь: обращение к нему как к строке роняло
-    // обработчик, и кнопка «Обзор» молча не делала ничего
-    const path = state.mod.path.replace(/[\\/]+$/, '');
+    const path = base.replace(/[\\/]+$/, '');
     return path + (path.includes('\\') ? '\\' : '/') + 'cutout';
+}
+
+/**
+ * Показывает будущую папку вывода сразу, как стала известна папка листов, — до разбора, а не в
+ * момент планирования: куда всё пойдёт, видно ещё до первого нажатия. Вписанное руками не трогаем,
+ * поэтому подставляем, только пока поле пусто или в нём стоит прежнее наше же значение (его и
+ * помним отдельно, чтобы отличить своё от чужого и после перезапуска).
+ */
+/**
+ * Путь вывода, названный человеком. Запоминаем его и забываем прежнее авто-значение: дальше
+ * автоподстановка этот выбор не тронет, даже если папку листов потом сменят.
+ */
+function keepCutTarget(path) {
+    remember('cutout-to', path);
+    remember('cutout-to-auto', '');
+}
+
+function suggestCutTarget() {
+    const now = $('#cutout-to').value.trim();
+    if (now && now !== saved('cutout-to-auto')) {
+        return;                                          // выбрано руками — не подменяем
+    }
+    const target = defaultCutTarget();
+    if (!target || target === now) {
+        return;
+    }
+    $('#cutout-to').value = target;
+    remember('cutout-to', target);
+    remember('cutout-to-auto', target);
 }
 
 /* ---------- Plans ---------- */
@@ -2058,7 +2091,12 @@ $('#cutout-browse').onclick = () => openPicker($('#cutout-from').value.trim(), p
     // папку выбрали — но разбор не начинаем: он может занять минуту, и решает это пользователь
     $('#cutout-from').value = path;
     remember('cutout-from', path);
+    suggestCutTarget();
 });
+$('#cutout-from').onchange = () => {
+    remember('cutout-from', $('#cutout-from').value.trim());
+    suggestCutTarget();
+};
 $('#retouch-erase').onclick = () => setRetouchMode('erase');
 $('#retouch-keep').onclick = () => setRetouchMode('keep');
 $('#retouch-restore').onclick = () => setRetouchMode('restore');
@@ -2084,8 +2122,9 @@ $('#retouch-undo').onclick = undoRetouch;
 $('#cutout-to-browse').onclick = () => openPicker($('#cutout-to').value.trim() || defaultCutTarget(),
     path => {
         $('#cutout-to').value = path;
-        remember('cutout-to', path);
+        keepCutTarget(path);
     });
+$('#cutout-to').onchange = () => keepCutTarget($('#cutout-to').value.trim());
 $('#picker-choose').onclick = () => {
     $('#picker-panel').classList.add('hidden');
     if (picker.onPick) {
@@ -2134,6 +2173,7 @@ function applySettings() {
     $('#cutout-from').value = saved('cutout-from');
     $('#cutout-to').value = saved('cutout-to');
     $('#cutout-engine').value = saved('cutout-engine', 'colour');
+    suggestCutTarget();                                  // папка листов известна с прошлого раза
 }
 
 /** Английский нужен всегда как запасной, выбранный язык — поверх него. */
