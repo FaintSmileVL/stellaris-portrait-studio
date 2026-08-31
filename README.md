@@ -52,6 +52,7 @@ clean --mod DIR --target SLOT [--only NAME,NAME]
                                   take your portraits back out: the slot goes vanilla again
 roles --mod DIR --slot NAME       own portraits for the ruler, commanders, scientists, population
 reorganize --mod DIR              lay the pictures out as CLASS/set/slot, rewriting the paths
+folders --mod DIR                 rename image folders the engine mistakes for vanilla ones
 cutout --from DIR --to DIR        cut the figures out of art sheets, dropping the flat background
 restore --mod DIR [--stamp NAME]  undo a change the tool applied
 ```
@@ -121,7 +122,7 @@ never leave the machine.
 
 ## Version
 
-1.3.0, tested against Stellaris 4.4.6 on a mod of 2970 portraits. The interface speaks ten
+1.4.0, tested against Stellaris 4.4.6 on a mod of 10378 portraits. The interface speaks ten
 languages and follows the system one.
 
 ## License
