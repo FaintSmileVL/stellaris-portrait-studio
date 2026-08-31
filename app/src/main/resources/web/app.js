@@ -1878,7 +1878,12 @@ async function showBackups() {
                 <b></b><span class="stamp"></span></div>
             <div class="items"></div>`;
         block.querySelector('b').textContent = point.title;
-        block.querySelector('.stamp').textContent = `${point.stamp} · ${point.files} ${t('backup.files')}`;
+        // нарезка кладёт портреты рядом с листами, и её точка отката живёт там же: без адреса
+        // непонятно, откуда именно откат уберёт файлы
+        const where = point.where && state.mod && point.where !== state.mod.path
+            ? ` · ${point.where}` : '';
+        block.querySelector('.stamp').textContent =
+            `${point.stamp} · ${point.files} ${t('backup.files')}${where}`;
         block.querySelector('.items').textContent = point.entries.join('\n');
         const button = document.createElement('button');
         button.className = 'small';

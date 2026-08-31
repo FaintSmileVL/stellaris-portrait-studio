@@ -948,35 +948,73 @@ public class Api {
                 .end());
     }
 
-    /** Точки отката выбранного мода: каждая правка складывает прежние версии и список сделанного. */
+    /**
+     * Точки отката: каждая правка складывает прежние версии и список сделанного. Мест два, и это
+     * не прихоть — нарезка кладёт портреты рядом с листами, вне мода, и {@link Applier} ведёт её
+     * бэкап там же. Читая один только мод, список молча терял бы всё, что записала нарезка.
+     */
     private Response backups() throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
+        List<Applier.Point> found = new ArrayList<>();
+        Map<String, Path> homeOf = new LinkedHashMap<>();
+        for (Path home : backupHomes()) {
+            for (Applier.Point point : new Applier(home).backups()) {
+                found.add(point);
+                homeOf.put(point.stamp, home);
+            }
+        }
+        // свежее сверху по всему списку, а не по каждому месту отдельно: иначе точка нарезки
+        // уехала бы в хвост под сотни модовых, и найти её было бы нечем
+        found.sort(Comparator.comparing((Applier.Point point) -> point.stamp).reversed());
         List<String> points = new ArrayList<>();
-        for (Applier.Point point : new Applier(session.modDir()).backups()) {
+        for (Applier.Point point : found) {
             points.add(Json.object()
                     .field("stamp", point.stamp)
                     .field("title", point.title)
                     .field("files", point.files)
+                    .field("where", homeOf.get(point.stamp).toString())
                     .strings("entries", Applier.entries(point))
                     .end());
         }
         return Response.json(Json.object().raw("backups", Json.array(points)).end());
     }
 
+    /**
+     * Где искать точки отката: сам мод и папка, куда шла нарезка, — но только если она лежит вне
+     * мода: под модом бэкап и так ведётся модом, и папка дала бы те же точки вторым списком.
+     */
+    private List<Path> backupHomes() {
+        List<Path> homes = new ArrayList<>();
+        Path mod = session.modDir().toAbsolutePath().normalize();
+        homes.add(mod);
+        String cut = session.settings().get("cutout-to");
+        if (cut == null || cut.isBlank()) {
+            return homes;
+        }
+        Path target = Paths.get(cut).toAbsolutePath().normalize();
+        if (!target.startsWith(mod)) {
+            homes.add(target);
+        }
+        return homes;
+    }
+
     private Response restore(String stamp) throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");
         }
-        Applier applier = new Applier(session.modDir());
-        for (Applier.Point point : applier.backups()) {
-            if (point.stamp.equals(stamp)) {
-                Applier.Result result = applier.restore(point.dir);
-                return Response.json(Json.object()
-                        .field("restored", result.written)
-                        .field("removed", result.deleted)
-                        .end());
+        // ищем по тем же местам, что и список: точка нарезки лежит у своей папки, а не у мода
+        for (Path home : backupHomes()) {
+            Applier applier = new Applier(home);
+            for (Applier.Point point : applier.backups()) {
+                if (point.stamp.equals(stamp)) {
+                    Applier.Result result = applier.restore(point.dir);
+                    return Response.json(Json.object()
+                            .field("restored", result.written)
+                            .field("removed", result.deleted)
+                            .end());
+                }
             }
         }
         return Response.error("нет такой точки отката: " + stamp);
