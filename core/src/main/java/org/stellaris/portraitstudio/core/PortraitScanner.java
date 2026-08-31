@@ -28,6 +28,8 @@ public class PortraitScanner {
     public static final String PORTRAITS_DIR = "gfx/portraits/portraits";
     public static final String PORTRAIT_CATEGORIES_DIR = "common/portrait_categories";
     public static final String ASSET_SELECTORS_DIR = "gfx/portraits/asset_selectors";
+    public static final String SPECIES_CLASSES_DIR = "common/species_classes";
+    public static final String SPECIES_NAMES_DIR = "common/species_names";
 
     private static final Pattern TEXTURE_PATH = Pattern.compile("\"([^\"]+\\.dds)\"");
 
@@ -143,6 +145,47 @@ public class PortraitScanner {
             counts.put(name, textures.size());
         }
         return counts;
+    }
+
+    /**
+     * Классы видов, объявленные здесь: MAM, LITHOID и всё, что мод завёл сам.
+     *
+     * @return имя класса -> файл, где он объявлен
+     */
+    public static Map<String, Path> readSpeciesClasses(Path root) throws IOException {
+        return topLevelBlocks(root, SPECIES_CLASSES_DIR);
+    }
+
+    /**
+     * Классы, для которых заданы имена видов.
+     * <p>
+     * Мелочь, от которой игра падает. Падшие империи и анклавы создаются с {@code name = random}:
+     * движок идёт за именем в {@code common/species_names} по классу вида — и, не найдя списка,
+     * роняет игру при генерации галактики. В логе перед вылетом остаётся одна строка:
+     * «Missing species names for species class». Проверено на живом моде 30.08.2026.
+     */
+    public static Set<String> readNamedSpeciesClasses(Path root) throws IOException {
+        return topLevelBlocks(root, SPECIES_NAMES_DIR).keySet();
+    }
+
+    /**
+     * Объявления верхнего уровня в папке: имя блока -> файл. По ним видно, что мод объявляет
+     * второй раз следом за игрой — такие повторы движок отбрасывает и пишет «already exists».
+     */
+    public static Map<String, Path> topLevelBlocks(Path root, String dir) throws IOException {
+        Map<String, Path> found = new LinkedHashMap<>();
+        Path folder = root.resolve(dir);
+        if (!Files.isDirectory(folder)) {
+            return found;
+        }
+        for (Path file : listTxt(folder)) {
+            for (ParadoxNode node : ParadoxParser.parse(file).children()) {
+                if (node.isBlock() && node.key() != null) {
+                    found.putIfAbsent(node.key(), file);
+                }
+            }
+        }
+        return found;
     }
 
     /**

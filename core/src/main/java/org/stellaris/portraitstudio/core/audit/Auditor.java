@@ -24,6 +24,11 @@ import java.util.TreeSet;
  * империи зовут имена мимо слотов.
  */
 public class Auditor {
+    /** Папки, где мод обычно перебивает ванильные объявления своим файлом. */
+    private static final List<String> OVERRIDABLE_DIRS = List.of(
+            "common/solar_system_initializers", "common/fallen_empires", "common/species_classes",
+            PortraitScanner.PORTRAIT_SETS_DIR, PortraitScanner.PORTRAIT_CATEGORIES_DIR);
+
     private final Path gameDir;
     private final Path modDir;
     /** Моды той же сборки: их покрытие считается общим. */
@@ -90,6 +95,7 @@ public class Auditor {
         report.vanillaLooks(vanilla.models.size(), vanilla.outfits.size());
         countLooksPerSet(report, vanilla);
         collectIssues(report, mod, vanilla, known, allSlots, scripted);
+        collectScriptIssues(report, mod, known);
         return report;
     }
 
@@ -168,6 +174,86 @@ public class Auditor {
             }
         }
         return animated;
+    }
+
+    /**
+     * Беды не портретные, но роняющие игру, — из того же мода и рядом с портретами.
+     * <p>
+     * Каждая проверка здесь оплачена вылетом: 30.08.2026 игра падала при генерации галактики,
+     * потому что мод завёл собственные классы падших империй и анклавов, а имён видов для них
+     * не написал. В логе перед крахом стояла одна строка — «Missing species names for species
+     * class» — и найти по ней причину без подсказки было нечем.
+     */
+    private void collectScriptIssues(AuditReport report, PortraitData mod, PortraitData known)
+            throws IOException {
+        List<Path> mine = new ArrayList<>();
+        mine.add(modDir);
+        mine.addAll(companions);
+
+        Set<String> named = new TreeSet<>(PortraitScanner.readNamedSpeciesClasses(gameDir));
+        for (Path dir : mine) {
+            named.addAll(PortraitScanner.readNamedSpeciesClasses(dir));
+        }
+        for (Path dependency : dependencies) {
+            named.addAll(PortraitScanner.readNamedSpeciesClasses(dependency));
+        }
+        for (Path dir : mine) {
+            for (Map.Entry<String, Path> declared
+                    : PortraitScanner.readSpeciesClasses(dir).entrySet()) {
+                if (!named.contains(declared.getKey())) {
+                    report.issues().add(new Issue(Issue.Type.SPECIES_CLASS_WITHOUT_NAMES,
+                            declared.getKey(), declared.getValue().getFileName().toString()));
+                }
+            }
+        }
+
+        // Набор — это то, что игра показывает вместо вида. Имя, за которым ничего нет, оставит
+        // её без единого портрета ровно там, где выбора уже не будет.
+        for (Path dir : mine) {
+            for (PortraitSet set : PortraitScanner.readPortraitSets(dir)) {
+                for (String slot : set.slots()) {
+                    // имя слота обязано резолвиться в портрет или в группу; того, что оно
+                    // перечислено в наборе, движку мало — он ищет, что показать
+                    boolean exists = mod.declared.contains(slot) || mod.groups.contains(slot)
+                            || known.declared.contains(slot) || known.groups.contains(slot);
+                    if (!exists) {
+                        report.issues().add(new Issue(Issue.Type.SET_REFERENCES_NOTHING,
+                                slot, set.name()));
+                    }
+                }
+            }
+        }
+
+        collectDuplicates(report, mine);
+    }
+
+    /**
+     * Объявления, которые мод повторяет за игрой из своего файла.
+     * <p>
+     * Так перебивают ванильную логику, когда переписать файл целиком не хочется: файл с именем
+     * раньше ванильного по алфавиту читается первым, и ванильную версию движок отбрасывает. Приём
+     * рабочий, но в логе от него полсотни «already exists», а при обновлении игры перебитые блоки
+     * остаются старыми — и об этом стоит знать, а не гадать над логом.
+     */
+    private void collectDuplicates(AuditReport report, List<Path> mine) throws IOException {
+        for (String dir : OVERRIDABLE_DIRS) {
+            Map<String, Path> vanillaBlocks = PortraitScanner.topLevelBlocks(gameDir, dir);
+            if (vanillaBlocks.isEmpty()) {
+                continue;
+            }
+            for (Path root : mine) {
+                for (Map.Entry<String, Path> block
+                        : PortraitScanner.topLevelBlocks(root, dir).entrySet()) {
+                    Path vanillaFile = vanillaBlocks.get(block.getKey());
+                    // одноимённый файл мода заменяет ванильный целиком — это другой, честный путь
+                    if (vanillaFile != null && !vanillaFile.getFileName()
+                            .equals(block.getValue().getFileName())) {
+                        report.issues().add(new Issue(Issue.Type.DUPLICATE_OF_VANILLA,
+                                block.getKey(), block.getValue().getFileName().toString()));
+                    }
+                }
+            }
+        }
     }
 
     private void collectIssues(AuditReport report, PortraitData mod, PortraitData vanilla,

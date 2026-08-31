@@ -18,6 +18,15 @@ public class Issue {
         TEXTURE_OVER_ENTITY(Severity.ERROR, true),
         /** Группа ссылается на портрет, которого нет ни в моде, ни в игре. */
         DANGLING_REFERENCE(Severity.ERROR, false),
+        /**
+         * У класса вида нет списка имён: игра вылетает при создании галактики, как только
+         * появится вид этого класса с {@code name = random} — падшая империя или анклав.
+         */
+        SPECIES_CLASS_WITHOUT_NAMES(Severity.ERROR, false),
+        /** Набор портретов перечисляет имя, которого нет ни портретом, ни группой. */
+        SET_REFERENCES_NOTHING(Severity.ERROR, false),
+        /** Мод объявляет то же, что уже объявила игра, но своим файлом: движок отбросит повтор. */
+        DUPLICATE_OF_VANILLA(Severity.WARNING, false),
         /** Список задан через add: ванильные портреты остаются в выборе рядом с вашими. */
         ADD_INSTEAD_OF_SET(Severity.WARNING, true),
         /** Ванильный default группы не перекрыт — в превью останется ваниль, но выбор уже ваш. */
