@@ -1226,7 +1226,8 @@ function boxMode() {
 }
 
 function lassoMode() {
-    return state.retouchMode === 'lasso' || state.retouchMode === 'take';
+    return state.retouchMode === 'lasso' || state.retouchMode === 'lassowipe'
+            || state.retouchMode === 'take';
 }
 
 /**
@@ -1284,7 +1285,10 @@ function startLasso(img, event) {
         if (state.retouchMode === 'take') {
             await splitOut(points.join(','));
         } else {
-            await applyRetouch('lasso', 0, 0, 0, 0, points.join(','));
+            // одна и та же обводка читается наоборот: 'lasso' оставляет обведённое,
+            // 'lasso-wipe' стирает его — за соседа, попавшего под линию
+            const how = state.retouchMode === 'lassowipe' ? 'lasso-wipe' : 'lasso';
+            await applyRetouch(how, 0, 0, 0, 0, points.join(','));
         }
     };
     document.addEventListener('mousemove', move);
@@ -1408,7 +1412,7 @@ async function undoRetouch() {
 
 function setRetouchMode(mode) {
     state.retouchMode = mode;
-    ['erase', 'keep', 'restore', 'crop', 'wipe', 'lasso', 'take'].forEach(known =>
+    ['erase', 'keep', 'restore', 'crop', 'wipe', 'lasso', 'lassowipe', 'take'].forEach(known =>
         $('#retouch-' + known).classList.toggle('active', known === mode));
     drawRetouch();                                       // рамка, обводка и щелчок — разные события
 }
@@ -2069,6 +2073,7 @@ $('#retouch-refine').onclick = () => applyRetouch('refine', 0, 0);
 $('#retouch-whole').onclick = () => applyRetouch('whole', 0, 0);
 $('#retouch-split').onclick = () => splitOut('');
 $('#retouch-lasso').onclick = () => setRetouchMode('lasso');
+$('#retouch-lassowipe').onclick = () => setRetouchMode('lassowipe');
 $('#retouch-take').onclick = () => setRetouchMode('take');
 $('#cutout-engine').onchange = () => {
     remember('cutout-engine', $('#cutout-engine').value);
