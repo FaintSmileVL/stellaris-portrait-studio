@@ -20,6 +20,7 @@ import org.stellaris.portraitstudio.core.ops.Applier;
 import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
+import org.stellaris.portraitstudio.core.ops.FolderClashFixer;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetAppender;
 import org.stellaris.portraitstudio.core.ops.PortraitSetCleaner;
@@ -178,6 +179,8 @@ public class Api {
                 return planFill(query.get("set"), query.get("slots"));
             case "plan/fix":
                 return planFix();
+            case "plan/folders":
+                return planFolders();
             case "plan/duplicates":
                 return planDuplicates(query.get("only"), query.get("renumber"));
             case "roles":
@@ -770,6 +773,14 @@ public class Api {
      * @param only     пути копий через '|' — те пары, что отмечены в списке; пусто — все найденные
      * @param renumber "0" оставляет дырки в нумерации: правка выходит короче в разы
      */
+    /** Уборка папок, которые движок принимает за ванильные: имя то же, регистр другой. */
+    private Response planFolders() throws IOException {
+        if (!session.ready()) {
+            return Response.error("сначала выберите игру и мод");
+        }
+        return planResponse(new FolderClashFixer(session.gameDir(), session.modDir()).plan());
+    }
+
     private Response planDuplicates(String only, String renumber) throws IOException {
         if (!session.ready()) {
             return Response.error("сначала выберите игру и мод");

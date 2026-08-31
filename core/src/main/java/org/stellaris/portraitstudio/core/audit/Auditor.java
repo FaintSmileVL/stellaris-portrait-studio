@@ -225,6 +225,12 @@ public class Auditor {
         }
 
         collectDuplicates(report, mine);
+        for (Map.Entry<String, String> clash
+                : org.stellaris.portraitstudio.core.ops.FolderClashFixer.clashes(gameDir, modDir)
+                .entrySet()) {
+            report.issues().add(new Issue(Issue.Type.FOLDER_CLASHES_WITH_VANILLA,
+                    clash.getKey(), clash.getValue()));
+        }
     }
 
     /**

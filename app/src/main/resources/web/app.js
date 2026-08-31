@@ -732,7 +732,8 @@ function renderSlotSelection() {
 /** Что утилита умеет собрать сама — кнопка появляется прямо у проблемы, а не отдельно в панели. */
 const FIXES = {
     TEXTURE_OVER_ENTITY: () => planFix(),
-    VANILLA_PREVIEW: () => planFix()
+    VANILLA_PREVIEW: () => planFix(),
+    FOLDER_CLASHES_WITH_VANILLA: () => planFolders()
 };
 
 /** Цвет и порядок задаёт серьёзность: ошибка — не работает, предупреждение — работает не так. */
@@ -1441,6 +1442,11 @@ async function planFill(set, slots) {
 async function planDuplicates(only) {
     showPlan(await api('plan/duplicates',
         {only: (only || []).join('|'), renumber: state.renumber ? '1' : '0'}));
+}
+
+/** Переименовать папки, которые движок путает с ванильными. */
+async function planFolders() {
+    showPlan(await api('plan/folders'));
 }
 
 async function planFix() {

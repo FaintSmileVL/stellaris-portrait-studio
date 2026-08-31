@@ -44,6 +44,10 @@ public class Reorganizer {
     public ChangeSet plan() throws IOException {
         ChangeSet changeSet = new ChangeSet("Перекладка картинок по классам, наборам и слотам");
         PortraitData mod = PortraitScanner.readPortraits(modDir);
+        // Класс вида нередко называется как ванильная папка портретов: AQUATIC против aquatic.
+        // Windows их не различает, а движок различает — и регистрирует ванильные текстуры дважды.
+        // Такие имена обходим стороной, см. FolderClashFixer.
+        Set<String> vanillaFolders = folderNames(gameDir);
 
         Map<String, PortraitSet> setOfSlot = new LinkedHashMap<>();
         for (PortraitSet set : PortraitScanner.readPortraitSets(gameDir)) {
@@ -81,7 +85,7 @@ public class Reorganizer {
                 folder = UNSLOTTED + "/" + folderOf(texture);
             } else {
                 PortraitSet set = setOfSlot.get(home);
-                folder = speciesClass(set) + "/" + set.name() + "/" + home;
+                folder = safeClass(speciesClass(set), vanillaFolders) + "/" + set.name() + "/" + home;
             }
             String file = texture.substring(texture.lastIndexOf('/') + 1);
             String target = "gfx/models/portraits/" + folder + "/" + file;
@@ -148,6 +152,32 @@ public class Reorganizer {
                 .comparingInt((String slot) -> slotPortraits.get(slot).size()).reversed()
                 .thenComparing(Comparator.naturalOrder()));
         return homes.get(0);
+    }
+
+    /** Имя папки класса, которое движок не спутает с ванильной папкой. */
+    private static String safeClass(String name, Set<String> vanillaFolders) {
+        for (String folder : vanillaFolders) {
+            if (!folder.equals(name) && folder.equalsIgnoreCase(name)) {
+                return "_" + name;
+            }
+        }
+        return name;
+    }
+
+    private static Set<String> folderNames(Path root) throws IOException {
+        Set<String> names = new LinkedHashSet<>();
+        Path dir = root.resolve("gfx/models/portraits");
+        if (!Files.isDirectory(dir)) {
+            return names;
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            for (Path path : stream) {
+                if (Files.isDirectory(path)) {
+                    names.add(path.getFileName().toString());
+                }
+            }
+        }
+        return names;
     }
 
     private static String speciesClass(PortraitSet set) {

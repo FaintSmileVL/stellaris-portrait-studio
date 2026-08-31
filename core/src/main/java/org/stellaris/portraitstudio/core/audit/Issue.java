@@ -27,6 +27,8 @@ public class Issue {
         SET_REFERENCES_NOTHING(Severity.ERROR, false),
         /** Мод объявляет то же, что уже объявила игра, но своим файлом: движок отбросит повтор. */
         DUPLICATE_OF_VANILLA(Severity.WARNING, false),
+        /** Папка картинок отличается от ванильной только регистром: движок удваивает ваниль. */
+        FOLDER_CLASHES_WITH_VANILLA(Severity.WARNING, true),
         /** Список задан через add: ванильные портреты остаются в выборе рядом с вашими. */
         ADD_INSTEAD_OF_SET(Severity.WARNING, true),
         /** Ванильный default группы не перекрыт — в превью останется ваниль, но выбор уже ваш. */

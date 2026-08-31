@@ -11,6 +11,7 @@ import org.stellaris.portraitstudio.core.ops.Applier;
 import org.stellaris.portraitstudio.core.ops.Change;
 import org.stellaris.portraitstudio.core.ops.ChangeSet;
 import org.stellaris.portraitstudio.core.ops.DuplicateCleaner;
+import org.stellaris.portraitstudio.core.ops.FolderClashFixer;
 import org.stellaris.portraitstudio.core.ops.OverrideGenerator;
 import org.stellaris.portraitstudio.core.ops.PortraitSetCleaner;
 import org.stellaris.portraitstudio.core.ops.PortraitSetImporter;
@@ -46,6 +47,7 @@ public class Cli {
             "  duplicates --mod DIR                 картинки-дубликаты по содержимому",
             "  dedupe --mod DIR [--apply]           убрать копии: уходит та, что нашлась позже",
             "  reorganize --mod DIR [--apply]       разложить картинки по классам, наборам и слотам",
+            "  folders --mod DIR [--apply]          переименовать папки, спорящие с ванильными",
             "  fill --mod DIR --set NAME [--slots a,b] [--apply]",
             "  fix --mod DIR [--apply]              подмена ванильных портретов-моделей",
             "  roles --mod DIR --slot NAME [--apply]  свои портреты правителю, учёному, адмиралу",
@@ -162,6 +164,8 @@ public class Cli {
                 return duplicates(gameDir, modDir);
             case "dedupe":
                 return dedupe(gameDir, modDir, apply);
+            case "folders":
+                return execute(new FolderClashFixer(gameDir, modDir).plan(), modDir, apply);
             case "reorganize":
                 return execute(new Reorganizer(gameDir, modDir).plan(), modDir, apply);
             case "fill":
